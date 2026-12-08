@@ -1,0 +1,82 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-013",
+  "summary": "Adopt wellmanifest/new-project 0.20.168",
+  "workstream": "governance",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P2",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-013/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    ".governance/**",
+    "AGENTS.md",
+    "project/new-ticket.sh",
+    "pyproject.toml"
+  ],
+  "forbiddenPaths": ["project/ticket-*/user-*.md"],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "0a71849427b9618e17933375c050532b7c4752dc",
+    "targetBranch": "main",
+    "outcome": "Adopt wellmanifest/new-project 0.20.168 (b7d2de9ad8d1e993262d99cd92d89dfede23a116) from 0.20.163.",
+    "nonGoals": [
+      "No validation-attestation specification or version bump in this governance ticket."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 15,
+    "standardAdoption": {
+      "sourceRepository": "wellmanifest/new-project",
+      "fromRevision": "6738f734d7f19e178996c671c26e4165e8b21d4a",
+      "toRevision": "b7d2de9ad8d1e993262d99cd92d89dfede23a116"
+    },
+    "budgets": {
+      "maxImplementationFiles": 5,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Upgrade managed governance files from 0.20.163 to 0.20.168 via Goal and align pyproject.toml standard metadata.",
+      "components": [
+        {
+          "name": "managed-governance-adoption",
+          "paths": [
+            ".governance/**",
+            "AGENTS.md",
+            "project/new-ticket.sh",
+            "pyproject.toml"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert commit or PR to restore 0.20.163."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-1",
+        "commands": [
+          "./project/governance-check.sh --base origin/main",
+          "wellman check --root .",
+          "python3 -m pytest -q"
+        ],
+        "evidence": "Governance, wellman, and pytest checks pass after 0.20.168 upgrade."
+      }
+    ]
+  }
+}
