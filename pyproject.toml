@@ -13,8 +13,8 @@ target-version = "py311"
 select = ["E", "F", "I", "UP"]
 
 [tool.wellmanifest]
-standard = "0.20.163"
-revision = "6738f734d7f19e178996c671c26e4165e8b21d4a"
+standard = "0.20.168"
+revision = "b7d2de9ad8d1e993262d99cd92d89dfede23a116"
 gate = "./project/governance-check.sh"
 
 [tool.pytest.ini_options]
