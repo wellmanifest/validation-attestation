@@ -13,7 +13,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -215,16 +215,22 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--at", help="RFC3339 time to evaluate; default: now")
     args = parser.parse_args(argv)
     findings: list[Finding] = []
-    cutoff = _time(args.at, "/at", findings) if args.at else datetime.now(timezone.utc)
+    cutoff = _time(args.at, "/at", findings) if args.at else datetime.now(UTC)
     checks: list[dict[str, Any]] = []
     if cutoff is not None:
         try:
-            documents = [_safe_read_json(getattr(args, n)) for n in ("inventory", "snapshot", "subject")]
+            documents = [
+                _safe_read_json(getattr(args, n)) for n in ("inventory", "snapshot", "subject")
+            ]
         except (OSError, ValueError, StrictJsonError) as error:
             _add(findings, SYNTAX, "", str(error))
         else:
             checks, findings = evaluate(*documents, cutoff)
-    report = {"satisfied": not findings, "checks": checks, "findings": [f.render() for f in findings]}
+    report = {
+        "satisfied": not findings,
+        "checks": checks,
+        "findings": [f.render() for f in findings],
+    }
     print(json.dumps(report, indent=2, ensure_ascii=False))
     return 1 if findings else 0
 

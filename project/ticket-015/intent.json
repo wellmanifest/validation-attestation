@@ -37,7 +37,7 @@
     "budgets": {
       "maxImplementationFiles": 3,
       "maxAffectedComponents": 1,
-      "maxPublicInterfaceChanges": 0,
+      "maxPublicInterfaceChanges": 1,
       "maxRuntimeDependencies": 0
     },
     "architecture": {
@@ -54,7 +54,9 @@
         }
       ],
       "responsibilityChanges": false,
-      "interfaceChanges": [],
+      "interfaceChanges": [
+        "Add section 4.1 to the specification."
+      ],
       "dataChanges": [],
       "ui": {
         "impact": "none",

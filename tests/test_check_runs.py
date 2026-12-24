@@ -7,7 +7,7 @@ import json
 import sys
 import tempfile
 import unittest
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -20,11 +20,13 @@ BASE = "b883ed91cd59d4c6bc7d8faf174f4ada682a1d67"
 OTHER = "f" * 40
 WORKFLOW = ".github/workflows/new-project-governance.yml"
 SUBJECT = {"repository": "wellmanifest/gui", "pullRequest": 15, "headSha": HEAD, "baseSha": BASE}
-MERGED = datetime(2026, 12, 24, 13, 0, 25, tzinfo=timezone.utc)
-AFTER = datetime(2026, 12, 24, 14, tzinfo=timezone.utc)
+MERGED = datetime(2026, 12, 24, 13, 0, 25, tzinfo=UTC)
+AFTER = datetime(2026, 12, 24, 14, tzinfo=UTC)
 
 
-def run(run_id: int, conclusion: str | None, start: str, end: str | None, **changes: object) -> dict:
+def run(
+    run_id: int, conclusion: str | None, start: str, end: str | None, **changes: object
+) -> dict:
     return {
         "id": run_id,
         "name": "governance / enforce",
@@ -149,7 +151,9 @@ class CheckRunsTest(unittest.TestCase):
         ):
             refuse(change)
         with self.assertRaises(ValueError):
-            check_runs.evaluate(self.inventory, self.snapshot(PASSED), SUBJECT, datetime(2026, 1, 1))
+            check_runs.evaluate(
+                self.inventory, self.snapshot(PASSED), SUBJECT, datetime(2026, 1, 1)
+            )
 
     def test_command_line(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
