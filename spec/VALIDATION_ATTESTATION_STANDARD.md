@@ -47,6 +47,26 @@ LLM findings MAY be recorded only as explicitly advisory evidence. They MUST
 NOT create approval, suppress deterministic findings or satisfy a required
 check.
 
+### 4.1 Which run proves a check
+
+`src/check_runs.py` implements these rules.
+
+- The inventory of required checks MUST be read from the protected base commit, never from
+  the candidate. A check is identified by its name, app and workflow file. A name alone is
+  not enough.
+- Runs MUST be collected by the protected verifier with its own credentials and MUST include
+  every page. A list supplied by the candidate or its implementer is not evidence.
+- A run counts only for the exact `headSha` and `baseSha` and only when it finished before
+  the merge. The phase follows from the times of the run, not from its label. The base of a
+  run MUST be recorded before the merge, because the host may stop reporting it afterwards.
+- The newest finished run decides. A `skipped` run checked nothing: it neither satisfies a
+  check nor replaces an earlier failure. A later successful run of the same check does.
+- A digest of this snapshot MAY be the `evidenceDigest` of a check.
+
+A benchmark result MAY be cited only as advisory evidence. It MUST NOT satisfy a required
+check, support an approval or widen a grant. The attestation covers one publication and says
+nothing about whether a hypothesis is true.
+
 ## 5. Signature, validity and replay
 
 An attestation MUST be signed by an allowlisted issuer and verified at a

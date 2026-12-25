@@ -1,0 +1,79 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-015",
+  "summary": "Evaluate required check runs before merge",
+  "workstream": "integration",
+  "classification": {
+    "kind": "FEATURE",
+    "priority": "P0",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-015/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "spec/VALIDATION_ATTESTATION_STANDARD.md",
+    "src/check_runs.py",
+    "tests/test_check_runs.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "55639f764353ade86c5a6e387bf54e49ccf6f16a",
+    "targetBranch": "main",
+    "outcome": "A failure before the merge cannot be hidden by a later skipped run or by a run of another workflow.",
+    "nonGoals": [
+      "Collect runs from GitHub.",
+      "Approve or merge anything.",
+      "Change the attestation schema."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 20,
+    "budgets": {
+      "maxImplementationFiles": 3,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "A separate evaluator over an inventory from the base and a snapshot collected by the verifier.",
+      "components": [
+        {
+          "name": "check-runs",
+          "paths": [
+            "src/check_runs.py",
+            "tests/test_check_runs.py",
+            "spec/VALIDATION_ATTESTATION_STANDARD.md"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "Add section 4.1 to the specification."
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python3 -m unittest discover -s tests"
+        ],
+        "evidence": "Observed runs of wellmanifest/gui#15 are the regression case."
+      }
+    ]
+  }
+}
