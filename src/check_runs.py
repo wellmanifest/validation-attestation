@@ -136,14 +136,16 @@ def _runs(value: Any, subject: Any, findings: list[Finding]) -> list[dict[str, A
             _add(findings, CHECKS, f"{path}/conclusion", "unknown conclusion")
         if (conclusion is None) != (completed is None):
             _add(findings, CHECKS, f"{path}/completedAt", "set together with the conclusion")
+        started = _time(run.get("startedAt"), f"{path}/startedAt", findings)
+        completed_at = None if completed is None else _time(completed, f"{path}/completedAt", findings)
+        if started is not None and completed_at is not None and completed_at < started:
+            _add(findings, CHECKS, f"{path}/completedAt", "cannot precede startedAt")
         runs.append(
             {
                 **run,
                 "identity": _identity(run, path, findings),
-                "started": _time(run.get("startedAt"), f"{path}/startedAt", findings),
-                "completed": None
-                if completed is None
-                else _time(completed, f"{path}/completedAt", findings),
+                "started": started,
+                "completed": completed_at,
             }
         )
     return runs
@@ -163,7 +165,7 @@ def _decide(
     before = [run for run in same if run["started"] < cutoff]
     if not before:
         return "only_after_cutoff", None
-    open_runs = [run for run in before if run["completed"] is None or run["completed"] > cutoff]
+    open_runs = [run for run in before if run["completed"] is None or run["completed"] >= cutoff]
     if open_runs:
         return "pending", max(run["id"] for run in open_runs)
     # A skipped run did not check anything, so it can neither prove nor replace a result.

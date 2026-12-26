@@ -56,9 +56,13 @@ check.
   not enough.
 - Runs MUST be collected by the protected verifier with its own credentials and MUST include
   every page. A list supplied by the candidate or its implementer is not evidence.
-- A run counts only for the exact `headSha` and `baseSha` and only when it finished before
-  the merge. The phase follows from the times of the run, not from its label. The base of a
-  run MUST be recorded before the merge, because the host may stop reporting it afterwards.
+- A run counts only for the exact `headSha` and `baseSha` and only when it started and
+  finished strictly before the merge (`startedAt < cutoff` and `completedAt < cutoff`). A
+  run with `completedAt < startedAt` is rejected as invalid chronology; a run completing at
+  the exact cutoff instant (`completedAt == cutoff`) is treated as `pending`. Zero-duration
+  runs (`completedAt == startedAt`, observed on `skipped` runs) remain valid timestamps.
+  The phase follows from the times of the run, not from its label. The base of a run MUST
+  be recorded before the merge, because the host may stop reporting it afterwards.
 - The newest finished run decides. A `skipped` run checked nothing: it neither satisfies a
   check nor replaces an earlier failure. A later successful run of the same check does.
 - A digest of this snapshot MAY be the `evidenceDigest` of a check.
