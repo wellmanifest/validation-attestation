@@ -99,6 +99,26 @@ class CheckRunsTest(unittest.TestCase):
         self.assertEqual(self.status(FAILED, late)[0], "not_successful")
         self.assertEqual(self.status(run(5, "success", "13:00:00", "13:00:40"))[0], "pending")
         self.assertEqual(self.status(PASSED, run(6, None, "13:00:00", None))[0], "pending")
+        self.assertEqual(self.status(run(7, "success", "13:00:00", "13:00:25"))[0], "pending")
+        self.assertEqual(
+            self.status(run(8, "success", "13:00:00", "13:00:24.999999")), ("satisfied", 8)
+        )
+        self.assertEqual(self.status(run(9, "success", "13:00:25", "13:00:25"))[0], "only_after_cutoff")
+
+    def test_inverted_chronology_is_rejected(self) -> None:
+        inverted = run(10, "success", "12:52:00", "12:51:00")
+        checks, findings = check_runs.evaluate(
+            self.inventory, self.snapshot(inverted), SUBJECT, MERGED
+        )
+        self.assertEqual(checks, [])
+        self.assertTrue(any("cannot precede startedAt" in f.message for f in findings), findings)
+        inverted_skipped = run(11, "skipped", "12:52:00", "12:51:59.999999")
+        checks, findings = check_runs.evaluate(
+            self.inventory, self.snapshot(inverted_skipped), SUBJECT, MERGED
+        )
+        self.assertEqual(checks, [])
+        self.assertTrue(any("cannot precede startedAt" in f.message for f in findings), findings)
+        self.assertEqual(self.status(SKIPPED, cutoff=AFTER)[0], "skipped")
 
     def test_every_other_conclusion_fails(self) -> None:
         for conclusion in check_runs.CONCLUSIONS - {"success", "skipped"}:
