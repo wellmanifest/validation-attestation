@@ -181,6 +181,8 @@ class SoakWindowVerifierTests(unittest.TestCase):
 
     def test_tampered_audit_vs_raw_receipts_conflict_and_non_monotonic_rejected(self) -> None:
         receipts = _make_receipts(count=4, step_seconds=3600 * 8)
+        for rec in receipts:
+            rec["accept"] = "accepted"
         audit = _make_audit(receipts)
         audit["window"]["elapsed_us"] += 1_000
         tampered = verify_soak_window_receipts(
@@ -267,6 +269,67 @@ class SoakWindowVerifierTests(unittest.TestCase):
         self.assertEqual(passed["criteria_status"], "PASS")
         self.assertFalse(passed["acceptance_granted"])
         self.assertEqual(passed["production_gate"], "HOLD")
+
+    def test_idempotent_accepted_repeated_replay_allowed_while_payload_or_status_conflicts_rejected(
+        self,
+    ) -> None:
+        receipts = _make_receipts(count=4, step_seconds=3600 * 8)
+        for rec in receipts:
+            rec["accept"] = "accepted"
+        audit = _make_audit(receipts)
+
+        # Case 1: accepted followed by repeated with identical payload -> allowed replay.
+        replay_after = copy.deepcopy(receipts)
+        dup_rep = copy.deepcopy(receipts[0])
+        dup_rep["accept"] = "repeated"
+        replay_after.append(dup_rep)
+        ok_after = verify_soak_window_receipts(
+            audit,
+            receipts=replay_after,
+            producer_actor="agent:urireactor",
+            verifier_actor="agent:va-verifier",
+        )
+        self.assertEqual(ok_after["soak_status"], "VERIFIED_RECEIPTS")
+        self.assertEqual(ok_after["findings"], [])
+        self.assertEqual(ok_after["recomputed_window"]["repeated_entries"], 1)
+        self.assertEqual(ok_after["recomputed_window"]["unique_slots"], len(receipts))
+
+        # Case 1b: repeated followed by accepted with identical payload -> also allowed.
+        replay_before = [copy.deepcopy(dup_rep), *copy.deepcopy(receipts)]
+        ok_before = verify_soak_window_receipts(
+            audit,
+            receipts=replay_before,
+            producer_actor="agent:urireactor",
+            verifier_actor="agent:va-verifier",
+        )
+        self.assertEqual(ok_before["soak_status"], "VERIFIED_RECEIPTS")
+        self.assertEqual(ok_before["findings"], [])
+        self.assertEqual(ok_before["recomputed_window"]["repeated_entries"], 1)
+        self.assertEqual(ok_before["recomputed_window"]["unique_slots"], len(receipts))
+
+        # Case 2: repeated with mutated payload -> still rejected as receipt_seq_conflict.
+        mutated_rep = copy.deepcopy(dup_rep)
+        mutated_rep["expired"] = True
+        bad_payload = verify_soak_window_receipts(
+            audit,
+            receipts=[*copy.deepcopy(receipts), mutated_rep],
+            producer_actor="agent:urireactor",
+            verifier_actor="agent:va-verifier",
+        )
+        self.assertEqual(bad_payload["soak_status"], "REJECTED")
+        self.assertIn("receipt_seq_conflict", bad_payload["findings"])
+
+        # Case 3: non-replay accept discrepancy (accepted vs rejected) -> still rejected.
+        bad_accept = copy.deepcopy(receipts[0])
+        bad_accept["accept"] = "rejected"
+        bad_status = verify_soak_window_receipts(
+            audit,
+            receipts=[*copy.deepcopy(receipts), bad_accept],
+            producer_actor="agent:urireactor",
+            verifier_actor="agent:va-verifier",
+        )
+        self.assertEqual(bad_status["soak_status"], "REJECTED")
+        self.assertIn("receipt_seq_conflict", bad_status["findings"])
 
     def test_file_loader_symlink_duplicate_json_and_cli_parity(self) -> None:
         receipts = _make_receipts()
