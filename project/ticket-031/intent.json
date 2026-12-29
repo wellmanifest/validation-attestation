@@ -1,0 +1,87 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-031",
+  "summary": "validate-urg-criterion-reports",
+  "workstream": "integration",
+  "classification": {
+    "kind": "FEATURE",
+    "priority": "P1",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-031/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/return_package_validator.py",
+    "src/urg_criterion_report.py",
+    "tests/test_urg_criterion_report.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "98fe76a768c21050ea4c7f5921eec6ef6cbcd290",
+    "targetBranch": "main",
+    "outcome": "Add src/urg_criterion_report.py validating wellmanifest.urg/criterion-evidence-gaps/v1alpha1 and wellmanifest.urg/criterion-evidence-file-audit/v1alpha1 with exact parity to wellmanifest/report/operations/criterion_report.py, wire it backwards-compatibly into src/return_package_validator.py (reaching 13/13 URG schema parity), and add unit/package/ZIP regression tests.",
+    "nonGoals": [
+      "Modifying profiles/dockuri.json or foreign worktrees.",
+      "Resolving evidence paths on disk or granting execution, import, or acceptance authority."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 20,
+    "budgets": {
+      "maxImplementationFiles": 3,
+      "maxAffectedComponents": 2,
+      "maxPublicInterfaceChanges": 2,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Keep criterion-report structural validation in a dedicated stdlib module src/urg_criterion_report.py and wire optional urg_criterion_reports into src/return_package_validator.py so existing callers without criterion reports keep identical layers['urg'] and verdict_digest.",
+      "components": [
+        {
+          "name": "urg-criterion-report-validation",
+          "paths": [
+            "src/urg_criterion_report.py",
+            "tests/test_urg_criterion_report.py"
+          ]
+        },
+        {
+          "name": "return-package-validator",
+          "paths": [
+            "src/return_package_validator.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "Export URG_CRITERION_REPORT_SCHEMAS and validate_urg_criterion_report from src/urg_criterion_report.py.",
+        "Add optional keyword argument urg_criterion_reports=() to validate_return_package()."
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s tests -p 'test_*.py'",
+          "ruff check src/urg_criterion_report.py src/return_package_validator.py tests/test_urg_criterion_report.py",
+          "PYTHONDONTWRITEBYTECODE=1 python3 -B src/attestation_check.py self-test",
+          "./project/governance-check.sh"
+        ],
+        "evidence": "project/ticket-031/README.md"
+      }
+    ]
+  }
+}
