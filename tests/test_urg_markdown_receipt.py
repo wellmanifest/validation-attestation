@@ -26,6 +26,7 @@ from urg_markdown_receipt import (  # noqa: E402
     URG_CRITERION_GAPS_MARKDOWN_SCHEMA,
     URG_EVIDENCE_JOIN_MARKDOWN_SCHEMA,
     URG_EVIDENCE_READBACK_MARKDOWN_SCHEMA,
+    URG_EVIDENCE_RECORD_MARKDOWN_SCHEMA,
     URG_EXT_INDEX_MARKDOWN_SCHEMA,
     URG_GAP_DEFINITION_MARKDOWN_SCHEMA,
     URG_GAP_PRIORITY_MARKDOWN_SCHEMA,
@@ -193,6 +194,20 @@ def _all_ten_valid_receipts() -> list[dict]:
             "acceptance_granted": False,
             "production_gate": "HOLD",
         },
+        {
+            "schema": URG_EVIDENCE_RECORD_MARKDOWN_SCHEMA,
+            "valid": True,
+            "evidence_id": "urn:example:observation:1",
+            "outcome": "observed",
+            "evidence_digest": rep,
+            "markdown_digest": md_sha,
+            "markdown": md,
+            "authority": False,
+            "execution_allowed": False,
+            "auto_import": False,
+            "acceptance_granted": False,
+            "production_gate": "HOLD",
+        },
     ]
 
 
@@ -238,7 +253,7 @@ def _write_zip(path: Path, files: dict[str, bytes]) -> tuple[Path, dict]:
 
 class UrgMarkdownReceiptTests(unittest.TestCase):
     def test_schema_registry_contains_ten_schemas(self) -> None:
-        self.assertEqual(len(URG_MARKDOWN_RECEIPT_SCHEMAS), 10)
+        self.assertEqual(len(URG_MARKDOWN_RECEIPT_SCHEMAS), 11)
         receipts = _all_ten_valid_receipts()
         self.assertEqual({r["schema"] for r in receipts}, set(URG_MARKDOWN_RECEIPT_SCHEMAS))
 
@@ -253,7 +268,7 @@ class UrgMarkdownReceiptTests(unittest.TestCase):
             for idx, rec in enumerate(receipts)
         }
         with tempfile.TemporaryDirectory() as tmp:
-            zpath, manifest = _write_zip(Path(tmp) / "all10.zip", files)
+            zpath, manifest = _write_zip(Path(tmp) / "all11.zip", files)
             pkg = validate_return_package(
                 manifest,
                 files_bytes=files,
@@ -263,13 +278,13 @@ class UrgMarkdownReceiptTests(unittest.TestCase):
             )
             self.assertEqual(pkg["status"], "PASS")
             self.assertEqual(pkg["findings"], ())
-            self.assertEqual(pkg["layers"]["urg"]["markdown_receipts"], 10)
+            self.assertEqual(pkg["layers"]["urg"]["markdown_receipts"], 11)
 
             zres = validate_return_zip(zpath, expected_scope=SCOPE, expected_audience="client")
             self.assertEqual(zres["status"], "PASS")
             self.assertEqual(zres["findings"], ())
             self.assertEqual(zres["layers"]["urg"]["status"], "PASS")
-            self.assertEqual(zres["layers"]["urg"]["markdown_receipts"], 10)
+            self.assertEqual(zres["layers"]["urg"]["markdown_receipts"], 11)
 
     def test_fail_closed_digest_status_authority_and_secret_checks(self) -> None:
         gaps = _all_ten_valid_receipts()[6]
@@ -343,7 +358,11 @@ class UrgMarkdownReceiptTests(unittest.TestCase):
             key = (
                 "current_state"
                 if schema == URG_LIFECYCLE_SUMMARY_MARKDOWN_SCHEMA
-                else ("state" if schema == URG_ASSESSMENT_MARKDOWN_SCHEMA else "status")
+                else (
+                    "state"
+                    if schema == URG_ASSESSMENT_MARKDOWN_SCHEMA
+                    else ("outcome" if schema == URG_EVIDENCE_RECORD_MARKDOWN_SCHEMA else "status")
+                )
             )
             md = f"# {schema}\n\n- {key}: `{status}`\n"
             rec[key] = status
@@ -485,6 +504,34 @@ class UrgMarkdownReceiptTests(unittest.TestCase):
                         expected_code in zres["findings"] or "secret_detected" in zres["findings"],
                         zres["findings"],
                     )
+
+
+    def test_evidence_record_markdown_validation_and_guards(self) -> None:
+        ev = _all_ten_valid_receipts()[10]
+        self.assertEqual(validate_urg_markdown_receipt(ev), [])
+        denied = {**ev, "outcome": "access_denied"}
+        self.assertEqual(validate_urg_markdown_receipt(denied), [])
+        self.assertEqual(
+            validate_urg_markdown_receipt({**ev, "markdown": "# Tampered\n"}),
+            ["urg_markdown_digest_mismatch"],
+        )
+        for bad in (
+            {**ev, "outcome": "unknown"},
+            {**ev, "outcome": None},
+            {**ev, "evidence_id": "not-a-uri"},
+            {**ev, "evidence_id": None},
+            {**ev, "evidence_digest": None},
+            {**ev, "authority": True},
+            {**ev, "execution_allowed": True},
+            {**ev, "auto_import": True},
+            {**ev, "acceptance_granted": True},
+            {**ev, "production_gate": "GO"},
+        ):
+            self.assertEqual(validate_urg_markdown_receipt(bad), ["urg_markdown_receipt_invalid"])
+        self.assertIn(
+            "host_path_leak",
+            validate_urg_markdown_receipt({**ev, "evidence_id": "/h" + "ome/alice/secret"}),
+        )
 
 
 if __name__ == "__main__":

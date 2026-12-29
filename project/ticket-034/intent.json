@@ -1,0 +1,79 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-034",
+  "summary": "support-11th-urg-evidence-record-markdown-schema",
+  "workstream": "integration",
+  "classification": {
+    "kind": "FEATURE",
+    "priority": "P1",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-034/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/urg_markdown_receipt.py",
+    "tests/test_urg_markdown_receipt.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "d7052a3e17b268982dc6650f31b744411822e3b3",
+    "targetBranch": "main",
+    "outcome": "Register the 11th URG Markdown schema wellmanifest.urg/evidence-record-markdown/v1alpha1 (from wellmanifest/urg#46 b8f3037) in src/urg_markdown_receipt.py and tests/test_urg_markdown_receipt.py to 11/11 Markdown (15/15 total URG) schema parity.",
+    "nonGoals": [
+      "Modifying src/return_package_validator.py, profiles/dockuri.json, or foreign worktrees.",
+      "Granting execution, auto-import, or acceptance authority."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 15,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Validate evidence-record-markdown/v1alpha1 via strict outcome enum (observed/access_denied), RFC-style URI evidence_id, and prefixed evidence_digest while preserving hygiene, HOLD/boolean non-authority, and inline markdown SHA-256 verification.",
+      "components": [
+        {
+          "name": "urg-markdown-receipt-validation",
+          "paths": [
+            "src/urg_markdown_receipt.py",
+            "tests/test_urg_markdown_receipt.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "Export URG_EVIDENCE_RECORD_MARKDOWN_SCHEMA from src/urg_markdown_receipt.py."
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s tests -p 'test_*.py'",
+          "ruff check src/urg_markdown_receipt.py tests/test_urg_markdown_receipt.py",
+          "PYTHONDONTWRITEBYTECODE=1 python3 -B src/attestation_check.py self-test",
+          "./project/governance-check.sh"
+        ],
+        "evidence": "project/ticket-034/README.md"
+      }
+    ]
+  }
+}

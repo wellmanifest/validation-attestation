@@ -27,6 +27,7 @@ URG_CRITERION_GAPS_MARKDOWN_SCHEMA = "wellmanifest.urg/criterion-evidence-gaps-m
 URG_LIFECYCLE_SUMMARY_MARKDOWN_SCHEMA = "wellmanifest.urg/lifecycle-summary-markdown/v1alpha1"
 URG_ASSESSMENT_MARKDOWN_SCHEMA = "wellmanifest.urg/assessment-markdown/v1alpha1"
 URG_GAP_DEFINITION_MARKDOWN_SCHEMA = "wellmanifest.urg/gap-definition-markdown/v1alpha1"
+URG_EVIDENCE_RECORD_MARKDOWN_SCHEMA = "wellmanifest.urg/evidence-record-markdown/v1alpha1"
 
 URG_MARKDOWN_RECEIPT_SCHEMAS = frozenset({
     URG_TEXT_GAP_MARKDOWN_SCHEMA,
@@ -39,6 +40,7 @@ URG_MARKDOWN_RECEIPT_SCHEMAS = frozenset({
     URG_LIFECYCLE_SUMMARY_MARKDOWN_SCHEMA,
     URG_ASSESSMENT_MARKDOWN_SCHEMA,
     URG_GAP_DEFINITION_MARKDOWN_SCHEMA,
+    URG_EVIDENCE_RECORD_MARKDOWN_SCHEMA,
 })
 URG_LIFECYCLE_ALLOWED_STATES = frozenset({"opened", "resolved", "reopened"})
 URG_ASSESSMENT_ALLOWED_STATES = frozenset({
@@ -48,6 +50,7 @@ URG_ASSESSMENT_ALLOWED_STATES = frozenset({
     "resolved",
     "contradicted",
 })
+URG_EVIDENCE_ALLOWED_OUTCOMES = frozenset({"observed", "access_denied"})
 URG_MARKDOWN_ALLOWED_STATUSES_BY_SCHEMA: dict[str, frozenset[str]] = {
     URG_TEXT_GAP_MARKDOWN_SCHEMA: frozenset({"RESOLVED_ADVISORY", "HOLD"}),
     URG_EXT_INDEX_MARKDOWN_SCHEMA: frozenset({"VERIFIED", "HOLD"}),
@@ -58,6 +61,7 @@ URG_MARKDOWN_ALLOWED_STATUSES_BY_SCHEMA: dict[str, frozenset[str]] = {
     URG_CRITERION_GAPS_MARKDOWN_SCHEMA: frozenset({"PASS", "UNKNOWN"}),
     URG_LIFECYCLE_SUMMARY_MARKDOWN_SCHEMA: URG_LIFECYCLE_ALLOWED_STATES,
     URG_ASSESSMENT_MARKDOWN_SCHEMA: URG_ASSESSMENT_ALLOWED_STATES,
+    URG_EVIDENCE_RECORD_MARKDOWN_SCHEMA: URG_EVIDENCE_ALLOWED_OUTCOMES,
 }
 _FAIL_STATUS_SCHEMAS = frozenset({
     URG_EVIDENCE_READBACK_MARKDOWN_SCHEMA,
@@ -69,7 +73,11 @@ URG_MARKDOWN_ALLOWED_STATUSES = frozenset().union(
     *(
         statuses
         for schema, statuses in URG_MARKDOWN_ALLOWED_STATUSES_BY_SCHEMA.items()
-        if schema not in (URG_LIFECYCLE_SUMMARY_MARKDOWN_SCHEMA, URG_ASSESSMENT_MARKDOWN_SCHEMA)
+        if schema not in (
+            URG_LIFECYCLE_SUMMARY_MARKDOWN_SCHEMA,
+            URG_ASSESSMENT_MARKDOWN_SCHEMA,
+            URG_EVIDENCE_RECORD_MARKDOWN_SCHEMA,
+        )
     )
 )
 _BOOL_AUTHORITY_SCHEMAS = frozenset({
@@ -79,9 +87,11 @@ _BOOL_AUTHORITY_SCHEMAS = frozenset({
     URG_LIFECYCLE_SUMMARY_MARKDOWN_SCHEMA,
     URG_ASSESSMENT_MARKDOWN_SCHEMA,
     URG_GAP_DEFINITION_MARKDOWN_SCHEMA,
+    URG_EVIDENCE_RECORD_MARKDOWN_SCHEMA,
 })
 _URG_SHA256_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
 _URG_GAP_URN_RE = re.compile(r"^urn:uritime:gap:[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$")
+_URG_URI_RE = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:[!#-;=?-\[\]_a-z~]+$")
 
 # Dynamically composed so static scanners never flag validator patterns.
 _SECRET_PATTERNS = (
@@ -150,13 +160,18 @@ def validate_urg_markdown_receipt(payload: Mapping[str, Any]) -> list[str]:
     is_lc = schema == URG_LIFECYCLE_SUMMARY_MARKDOWN_SCHEMA
     is_as = schema == URG_ASSESSMENT_MARKDOWN_SCHEMA
     is_gd = schema == URG_GAP_DEFINITION_MARKDOWN_SCHEMA
+    is_ev = schema == URG_EVIDENCE_RECORD_MARKDOWN_SCHEMA
     status = (
         None
         if is_gd
         else (
-            payload.get("current_state")
-            if is_lc
-            else (payload.get("state") if is_as else payload.get("status"))
+            payload.get("outcome")
+            if is_ev
+            else (
+                payload.get("current_state")
+                if is_lc
+                else (payload.get("state") if is_as else payload.get("status"))
+            )
         )
     )
     if (
@@ -171,12 +186,16 @@ def validate_urg_markdown_receipt(payload: Mapping[str, Any]) -> list[str]:
         "gap_digest"
         if is_gd
         else (
-            "summary_digest"
-            if is_lc
+            "evidence_digest"
+            if is_ev
             else (
-                "assessment_digest"
-                if is_as
-                else ("readback_digest" if is_rb else "report_digest")
+                "summary_digest"
+                if is_lc
+                else (
+                    "assessment_digest"
+                    if is_as
+                    else ("readback_digest" if is_rb else "report_digest")
+                )
             )
         )
     )
@@ -197,6 +216,15 @@ def validate_urg_markdown_receipt(payload: Mapping[str, Any]) -> list[str]:
     if is_gd:
         gap_id = payload.get("gap_id")
         identity_ok = isinstance(gap_id, str) and bool(_URG_GAP_URN_RE.fullmatch(gap_id))
+    elif is_ev:
+        ev_id = payload.get("evidence_id")
+        allowed_statuses = URG_MARKDOWN_ALLOWED_STATUSES_BY_SCHEMA.get(schema, frozenset())
+        identity_ok = (
+            isinstance(status, str)
+            and status in allowed_statuses
+            and isinstance(ev_id, str)
+            and bool(_URG_URI_RE.fullmatch(ev_id))
+        )
     else:
         allowed_statuses = URG_MARKDOWN_ALLOWED_STATUSES_BY_SCHEMA.get(schema, frozenset())
         identity_ok = isinstance(status, str) and status in allowed_statuses
