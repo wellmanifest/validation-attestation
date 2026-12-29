@@ -1,0 +1,59 @@
+{
+  "schema": "wellmanifest.urg/criterion-evidence-record/v1alpha1",
+  "task_ref": "wellmanifest/validation-attestation/va-readback-01",
+  "repository": "wellmanifest/validation-attestation",
+  "pr_number": 18,
+  "pr_url": "https://github.com/wellmanifest/validation-attestation/pull/18",
+  "head_sha": "28b8bb512d83e0ee1ff9cf3b3a7036a15d5a5af3",
+  "merge_commit": "f74458913d04ed2e8dca695feb3862110f9ccf62",
+  "review_id": "PRR_kwDOT4c6r88AAAABhgE5Fw",
+  "fixture_files": {
+    "src/publication_readback.py": "396aebde8c6293fac30aa777b983ce18207c41e6d004ee197c8273207d9b963d",
+    "src/check_runs.py": "2c51e62303d0ed9a0a6923488cf14eafd81d20fd5b90c33cdbe413f6fe839ee0",
+    "src/attestation_check.py": "66fccd5797d2189d85bf4b86aecd2feb450f8b35054a8d9351efb6caa1a1e2fe"
+  },
+  "evidence_records": [
+    {
+      "criterion_id": "wellmanifest/validation-attestation/va-readback-01#primary:a7e59ee471caabac",
+      "criterion_version": 1,
+      "criterion_sha256": "a7e59ee471caabac030c05bc38aa1559716a89514302ba66fa31dd2c0f7d66fb",
+      "inventory": "development/walidacja/r618/criterion-inventory.json",
+      "source": "github.com/wellmanifest/validation-attestation/pull/18@f74458913d04ed2e8dca695feb3862110f9ccf62",
+      "observed_at": "2026-12-29T10:05:46Z",
+      "actor": "tom-sapletta-com",
+      "verifier_actor": "app/ifuri-validator-agent",
+      "verification_command": "PYTHONPATH=src python3 -m unittest discover -s tests -p 'test_publication_readback.py' -v",
+      "authority": false,
+      "acceptance_granted": false,
+      "production_gate": "HOLD"
+    },
+    {
+      "criterion_id": "wellmanifest/validation-attestation/va-readback-01#r61-check-coverage:d39a1fd50d2137e5",
+      "criterion_version": 1,
+      "criterion_sha256": "d39a1fd50d2137e580270f3bad57b454ef71942bbef67456d630fc401d784a24",
+      "inventory": "development/walidacja/r618/criterion-inventory.json",
+      "source": "github.com/wellmanifest/validation-attestation/pull/18@f74458913d04ed2e8dca695feb3862110f9ccf62",
+      "observed_at": "2026-12-29T10:05:46Z",
+      "actor": "tom-sapletta-com",
+      "verifier_actor": "app/ifuri-validator-agent",
+      "verification_command": "PYTHONPATH=src python3 -m unittest discover -s tests -p 'test_publication_readback.py' -v",
+      "authority": false,
+      "acceptance_granted": false,
+      "production_gate": "HOLD"
+    },
+    {
+      "criterion_id": "wellmanifest/validation-attestation/va-readback-01#r64-contract-receipt:1235570b27af9994",
+      "criterion_version": 1,
+      "criterion_sha256": "1235570b27af99949c534da2e3e5ff1971500b46878526180faab8fa7b83391c",
+      "inventory": "development/walidacja/r618/criterion-inventory.json",
+      "source": "github.com/wellmanifest/validation-attestation/pull/18@f74458913d04ed2e8dca695feb3862110f9ccf62",
+      "observed_at": "2026-12-29T10:05:46Z",
+      "actor": "tom-sapletta-com",
+      "verifier_actor": "app/ifuri-validator-agent",
+      "verification_command": "PYTHONPATH=src python3 -m unittest discover -s tests -p 'test_publication_readback.py' -v",
+      "authority": false,
+      "acceptance_granted": false,
+      "production_gate": "HOLD"
+    }
+  ]
+}

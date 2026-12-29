@@ -1,0 +1,89 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-026",
+  "summary": "Publish versioned criterion evidence PR-18.json for VA-READBACK-01",
+  "workstream": "integration",
+  "classification": {
+    "kind": "FEATURE",
+    "priority": "P1",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-026/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "docs/evidence/PR-18.json",
+    "tests/test_publication_readback.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "d8c787ccbdbb32f0c4319ea8f7ee082d409b1dca",
+    "targetBranch": "main",
+    "outcome": "Publish versioned read-only criterion evidence docs/evidence/PR-18.json binding all three wellmanifest/validation-attestation/va-readback-01 P01 criteria to merged PR #18 (app/ifuri-validator-agent review PRR_kwDOT4c6r88AAAABhgE5Fw) without granting authority or formal acceptance.",
+    "nonGoals": [
+      "Modifying src/* or profiles/dockuri.json.",
+      "Granting execution, import, or formal Atlas criterion acceptance authority.",
+      "Touching foreign worktrees (ticket-014, ticket-017, ticket-024, ticket-025)."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 15,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Add docs/evidence/PR-18.json using the existing wellmanifest.urg/criterion-evidence-record/v1alpha1 schema and pin src/publication_readback.py, src/check_runs.py, and src/attestation_check.py SHA-256 digests, verified by a strict duplicate-key and HOLD test in tests/test_publication_readback.py.",
+      "components": [
+        {
+          "name": "va-readback-01-criterion-evidence",
+          "paths": [
+            "docs/evidence/PR-18.json",
+            "tests/test_publication_readback.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src python3 -B -m unittest discover -s tests -p 'test_publication_readback.py' -v"
+        ],
+        "evidence": "13 tests OK including strict duplicate-key, SHA-256 pin, distinct verifier, and HOLD checks for docs/evidence/PR-18.json."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src python3 -B -m unittest discover -s tests -v"
+        ],
+        "evidence": "All unit tests pass with 0 failures."
+      },
+      {
+        "criterion": "AC-03",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 ./project/governance-check.sh"
+        ],
+        "evidence": "GOV-PASS (0 errors, 0 warnings)."
+      }
+    ]
+  }
+}
