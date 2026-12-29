@@ -1,0 +1,84 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-037",
+  "summary": "Close bare PKCS8 private key detection gap in return package validator",
+  "workstream": "integration",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P1",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-037/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/return_package_validator.py",
+    "tests/test_return_package_validator.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "824d6646d396d6fbf67683c6858e45e6b3333f62",
+    "targetBranch": "main",
+    "outcome": "Align the private key header regex in src/return_package_validator.py from [A-Z0-9 ]+ to [A-Z0-9 ]* (matching src/attestation_io.py) so bare PKCS#8 private key headers fail closed with secret_detected, and add regression coverage in tests/test_return_package_validator.py.",
+    "nonGoals": [
+      "Relaxing any secret-key or secret-value pattern.",
+      "Modifying other scanner modules or token counter allowlists."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 10,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Single-character regex quantifier alignment (+ -> *) in src/return_package_validator.py plus synthetic fail-closed regression test in tests/test_return_package_validator.py.",
+      "components": [
+        {
+          "name": "return-package-secret-scan",
+          "paths": [
+            "src/return_package_validator.py",
+            "tests/test_return_package_validator.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest tests/test_return_package_validator.py -v"
+        ],
+        "evidence": "Bare PKCS#8, RSA, EC, OPENSSH, and ENCRYPTED private key headers are rejected with secret_detected; benign numeric fencing_token and token_count remain allowed."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s tests -p 'test_*.py' -q",
+          "PYTHONDONTWRITEBYTECODE=1 python3 -B src/attestation_check.py self-test",
+          "ruff check src/return_package_validator.py tests/test_return_package_validator.py",
+          "PYTHONDONTWRITEBYTECODE=1 ./project/governance-check.sh"
+        ],
+        "evidence": "All unit tests pass (0 skips), ATTEST-PASS, ruff clean, GOV-PASS, wellman check 0 errors."
+      }
+    ]
+  }
+}

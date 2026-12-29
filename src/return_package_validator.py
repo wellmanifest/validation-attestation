@@ -219,7 +219,7 @@ def _is_benign_token_counter(key: str, child: Any) -> bool:
 _SECRET_VALUE_PATTERNS = tuple(
     re.compile(pattern)
     for pattern in (
-        r"-----BEGIN [A-Z0-9 ]+PRIV" + r"ATE KEY-----",
+        r"-----BEGIN [A-Z0-9 ]*PRIV" + r"ATE KEY-----",
         r"\bsk" + r"-[A-Za-z0-9_-]{8,}",
         r"\bgh" + r"[pousr]_[A-Za-z0-9]{12,}",
         r"\bpa_" + r"at_[A-Za-z0-9_-]{8,}",
