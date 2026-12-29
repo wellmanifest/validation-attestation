@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Unit and ZIP integration tests for all 8 URG Markdown receipt schemas."""
+"""Unit and ZIP integration tests for all 9 URG Markdown receipt schemas."""
 
 from __future__ import annotations
 
@@ -21,6 +21,7 @@ from return_package_validator import (  # noqa: E402
     validate_return_zip,
 )
 from urg_markdown_receipt import (  # noqa: E402
+    URG_ASSESSMENT_MARKDOWN_SCHEMA,
     URG_CRITERION_FILE_AUDIT_MARKDOWN_SCHEMA,
     URG_CRITERION_GAPS_MARKDOWN_SCHEMA,
     URG_EVIDENCE_JOIN_MARKDOWN_SCHEMA,
@@ -47,7 +48,7 @@ def _canonical_sha256(value: object) -> str:
     return hashlib.sha256(raw).hexdigest()
 
 
-def _all_eight_valid_receipts() -> list[dict]:
+def _all_nine_valid_receipts() -> list[dict]:
     rep = "sha256:" + ("a" * 64)
     md = "# Valid Read-Only URG Report\n"
     md_sha = _md_sha(md)
@@ -164,6 +165,19 @@ def _all_eight_valid_receipts() -> list[dict]:
             "acceptance_granted": False,
             "production_gate": "HOLD",
         },
+        {
+            "schema": URG_ASSESSMENT_MARKDOWN_SCHEMA,
+            "valid": True,
+            "state": "resolved",
+            "assessment_digest": rep,
+            "markdown_digest": md_sha,
+            "markdown": md,
+            "authority": False,
+            "execution_allowed": False,
+            "auto_import": False,
+            "acceptance_granted": False,
+            "production_gate": "HOLD",
+        },
     ]
 
 
@@ -208,13 +222,13 @@ def _write_zip(path: Path, files: dict[str, bytes]) -> tuple[Path, dict]:
 
 
 class UrgMarkdownReceiptTests(unittest.TestCase):
-    def test_schema_registry_contains_eight_schemas(self) -> None:
-        self.assertEqual(len(URG_MARKDOWN_RECEIPT_SCHEMAS), 8)
-        receipts = _all_eight_valid_receipts()
+    def test_schema_registry_contains_nine_schemas(self) -> None:
+        self.assertEqual(len(URG_MARKDOWN_RECEIPT_SCHEMAS), 9)
+        receipts = _all_nine_valid_receipts()
         self.assertEqual({r["schema"] for r in receipts}, set(URG_MARKDOWN_RECEIPT_SCHEMAS))
 
-    def test_all_eight_schemas_pass_unit_package_and_zip(self) -> None:
-        receipts = _all_eight_valid_receipts()
+    def test_all_nine_schemas_pass_unit_package_and_zip(self) -> None:
+        receipts = _all_nine_valid_receipts()
         for rec in receipts:
             with self.subTest(schema=rec["schema"]):
                 self.assertEqual(validate_urg_markdown_receipt(rec), [])
@@ -224,7 +238,7 @@ class UrgMarkdownReceiptTests(unittest.TestCase):
             for idx, rec in enumerate(receipts)
         }
         with tempfile.TemporaryDirectory() as tmp:
-            zpath, manifest = _write_zip(Path(tmp) / "all8.zip", files)
+            zpath, manifest = _write_zip(Path(tmp) / "all9.zip", files)
             pkg = validate_return_package(
                 manifest,
                 files_bytes=files,
@@ -234,17 +248,18 @@ class UrgMarkdownReceiptTests(unittest.TestCase):
             )
             self.assertEqual(pkg["status"], "PASS")
             self.assertEqual(pkg["findings"], ())
-            self.assertEqual(pkg["layers"]["urg"]["markdown_receipts"], 8)
+            self.assertEqual(pkg["layers"]["urg"]["markdown_receipts"], 9)
 
             zres = validate_return_zip(zpath, expected_scope=SCOPE, expected_audience="client")
             self.assertEqual(zres["status"], "PASS")
             self.assertEqual(zres["findings"], ())
             self.assertEqual(zres["layers"]["urg"]["status"], "PASS")
-            self.assertEqual(zres["layers"]["urg"]["markdown_receipts"], 8)
+            self.assertEqual(zres["layers"]["urg"]["markdown_receipts"], 9)
 
     def test_fail_closed_digest_status_authority_and_secret_checks(self) -> None:
-        gaps = _all_eight_valid_receipts()[6]
-        lc = _all_eight_valid_receipts()[7]
+        gaps = _all_nine_valid_receipts()[6]
+        lc = _all_nine_valid_receipts()[7]
+        assess = _all_nine_valid_receipts()[8]
 
         self.assertEqual(
             validate_urg_markdown_receipt({**gaps, "status": "FAIL"}),
@@ -256,6 +271,10 @@ class UrgMarkdownReceiptTests(unittest.TestCase):
         )
         self.assertEqual(
             validate_urg_markdown_receipt({**lc, "markdown": "# Tampered\n"}),
+            ["urg_markdown_digest_mismatch"],
+        )
+        self.assertEqual(
+            validate_urg_markdown_receipt({**assess, "markdown": "# Tampered\n"}),
             ["urg_markdown_digest_mismatch"],
         )
         self.assertEqual(
@@ -272,6 +291,8 @@ class UrgMarkdownReceiptTests(unittest.TestCase):
             {**gaps, "report_digest": "bad"},
             {**lc, "current_state": "closed"},
             {**lc, "summary_digest": None},
+            {**assess, "state": "closed"},
+            {**assess, "assessment_digest": None},
         ):
             self.assertEqual(validate_urg_markdown_receipt(bad), ["urg_markdown_receipt_invalid"])
 
