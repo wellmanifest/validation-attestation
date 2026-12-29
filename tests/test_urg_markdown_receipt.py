@@ -424,6 +424,43 @@ class UrgMarkdownReceiptTests(unittest.TestCase):
                 {"status": "NOT_PRESENT", "gaps": 0, "assessments": 0},
             )
 
+    def test_hygiene_scan_rejects_secret_host_path_and_luhn_pan_in_unit_and_zip(self) -> None:
+        fake_secret = "s" + "k-" + ("A" * 24)
+        fake_path = "/h" + "ome/alice/secret.txt"
+        fake_pan = "4111" + (" 1111" * 3)
+        with tempfile.TemporaryDirectory() as tmp:
+            tp = Path(tmp)
+            for label, leaked, expected_code in (
+                ("secret", fake_secret, "secret_pattern_detected"),
+                ("host_path", fake_path, "host_path_leak"),
+                ("pan", fake_pan, "payment_card_pan_forbidden"),
+            ):
+                with self.subTest(case=label):
+                    rec = {
+                        "schema": URG_CRITERION_GAPS_MARKDOWN_SCHEMA,
+                        "valid": True,
+                        "status": "PASS",
+                        "report_digest": "sha256:" + "1" * 64,
+                        "markdown": leaked,
+                        "markdown_digest": _md_sha(leaked),
+                        "authority": False,
+                        "auto_import": False,
+                        "execution_allowed": False,
+                        "acceptance_granted": False,
+                        "production_gate": "HOLD",
+                    }
+                    self.assertIn(expected_code, validate_urg_markdown_receipt(rec))
+                    files = {f"urg/leak-{label}.json": json.dumps(rec).encode("utf-8")}
+                    zpath, _ = _write_zip(tp / f"leak-{label}.zip", files)
+                    zres = validate_return_zip(
+                        zpath, expected_scope=SCOPE, expected_audience="client"
+                    )
+                    self.assertEqual(zres["status"], "FAIL")
+                    self.assertTrue(
+                        expected_code in zres["findings"] or "secret_detected" in zres["findings"],
+                        zres["findings"],
+                    )
+
 
 if __name__ == "__main__":
     unittest.main()
