@@ -1,0 +1,188 @@
+{
+  "schema": "wellmanifest.dockuri/manifest/v1",
+  "app": "wellmanifest-validation-attestation",
+  "repository": "https://github.com/wellmanifest/validation-attestation",
+  "authority": "catalog_only_no_execution_grant",
+  "grants_execution_authority": false,
+  "operations": [
+    {
+      "id": "validate_return_package",
+      "name": "validate_return_package",
+      "uri": "proc://wellmanifest-validation-attestation/validate-return-package/v1",
+      "desc": "Validate a return package across manifest SHA-256, Scope visibility/secrets, Report v2 delivery binding, and URG v1alpha2/v1alpha1 closed schemas without granting authority.",
+      "effects": ["pure"],
+      "runtimeRef": "src/return_package_validator.py:validate_return_package",
+      "tags": ["validation-attestation", "return-package", "gap-reg-validate-return-008"],
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["manifest"],
+        "properties": {
+          "manifest": {"type": "object"},
+          "files_bytes": {"type": ["object", "null"]},
+          "scope_docs": {"type": "array", "items": {"type": "object"}},
+          "report_doc": {"type": ["object", "null"]},
+          "urg_gaps": {"type": "array", "items": {"type": "object"}},
+          "urg_assessments": {"type": "array", "items": {"type": "object"}},
+          "visibility": {"type": ["object", "null"]},
+          "expected_scope": {"type": ["string", "null"]},
+          "expected_audience": {"type": ["string", "null"], "enum": ["client", "contractor", "owner", null]},
+          "require_complete": {"type": "boolean"}
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema",
+          "status",
+          "valid",
+          "scope",
+          "audience",
+          "layers",
+          "findings",
+          "verdict_digest",
+          "authority",
+          "auto_import",
+          "execution_allowed",
+          "acceptance_granted",
+          "production_gate"
+        ],
+        "properties": {
+          "schema": {"const": "wellmanifest.validation-attestation/return-package-verdict/v1"},
+          "status": {"type": "string", "enum": ["PASS", "UNKNOWN", "FAIL"]},
+          "valid": {"type": "boolean"},
+          "scope": {"type": ["string", "null"]},
+          "audience": {"type": ["string", "null"]},
+          "layers": {"type": "object"},
+          "findings": {"type": "array", "items": {"type": "string"}},
+          "verdict_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+          "authority": {"const": false},
+          "auto_import": {"const": false},
+          "execution_allowed": {"const": false},
+          "acceptance_granted": {"const": false},
+          "production_gate": {"const": "HOLD"}
+        }
+      }
+    },
+    {
+      "id": "validate_return_zip",
+      "name": "validate_return_zip",
+      "uri": "proc://wellmanifest-validation-attestation/validate-return-zip/v1",
+      "desc": "Read and validate a return-package ZIP without extracting entries to disk or granting authority.",
+      "effects": ["read"],
+      "runtimeRef": "src/return_package_validator.py:validate_return_zip",
+      "tags": ["validation-attestation", "return-package", "zip", "gap-reg-validate-return-008"],
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["zip_path"],
+        "properties": {
+          "zip_path": {"type": "string", "minLength": 1},
+          "visibility": {"type": ["object", "null"]},
+          "expected_scope": {"type": ["string", "null"]},
+          "expected_audience": {"type": ["string", "null"], "enum": ["client", "contractor", "owner", null]},
+          "require_complete": {"type": "boolean"},
+          "max_zip_bytes": {"type": "integer", "minimum": 1},
+          "max_uncompressed_bytes": {"type": "integer", "minimum": 1}
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema",
+          "status",
+          "valid",
+          "scope",
+          "audience",
+          "layers",
+          "findings",
+          "verdict_digest",
+          "authority",
+          "auto_import",
+          "execution_allowed",
+          "acceptance_granted",
+          "production_gate"
+        ],
+        "properties": {
+          "schema": {"const": "wellmanifest.validation-attestation/return-package-verdict/v1"},
+          "status": {"type": "string", "enum": ["PASS", "UNKNOWN", "FAIL"]},
+          "valid": {"type": "boolean"},
+          "scope": {"type": ["string", "null"]},
+          "audience": {"type": ["string", "null"]},
+          "layers": {"type": "object"},
+          "findings": {"type": "array", "items": {"type": "string"}},
+          "verdict_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+          "authority": {"const": false},
+          "auto_import": {"const": false},
+          "execution_allowed": {"const": false},
+          "acceptance_granted": {"const": false},
+          "production_gate": {"const": "HOLD"}
+        }
+      }
+    },
+    {
+      "id": "verify_pre_publication_gate",
+      "name": "verify_pre_publication_gate",
+      "uri": "proc://wellmanifest-validation-attestation/verify-pre-publication-gate/v1",
+      "desc": "Verify pre-publication gate bindings across attestation, live state, inventory, and check-run snapshot without calling external APIs.",
+      "effects": ["pure"],
+      "runtimeRef": "src/publication_readback.py:verify_pre_publication_gate",
+      "tags": ["validation-attestation", "publication", "pre-publish"],
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["attestation", "live_state", "inventory", "snapshot"],
+        "properties": {
+          "attestation": {"type": "object"},
+          "live_state": {"type": "object"},
+          "inventory": {"type": "object"},
+          "snapshot": {"type": "object"},
+          "consumed_nonces": {"type": ["array", "null"], "items": {"type": "string"}},
+          "profile": {"type": ["object", "null"]},
+          "check_name_map": {"type": ["object", "null"]}
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["result", "findings"],
+        "properties": {
+          "result": {"type": "object"},
+          "findings": {"type": "array", "items": {"type": "object"}}
+        }
+      }
+    },
+    {
+      "id": "verify_publication_readback",
+      "name": "verify_publication_readback",
+      "uri": "proc://wellmanifest-validation-attestation/verify-publication-readback/v1",
+      "desc": "Verify post-publication merge proof and independent effect read-back receipts without mutating state.",
+      "effects": ["pure"],
+      "runtimeRef": "src/publication_readback.py:verify_publication_readback",
+      "tags": ["validation-attestation", "publication", "readback"],
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["attestation", "receipt"],
+        "properties": {
+          "attestation": {"type": "object"},
+          "receipt": {"type": "object"},
+          "inventory": {"type": ["object", "null"]},
+          "snapshot": {"type": ["object", "null"]},
+          "check_name_map": {"type": ["object", "null"]}
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["result", "findings"],
+        "properties": {
+          "result": {"type": "object"},
+          "findings": {"type": "array", "items": {"type": "object"}}
+        }
+      }
+    }
+  ]
+}

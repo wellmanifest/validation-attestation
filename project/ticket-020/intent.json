@@ -1,0 +1,94 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-020",
+  "summary": "Add read-only DockURI catalog manifest for return validation and readback",
+  "workstream": "integration",
+  "classification": {
+    "kind": "FEATURE",
+    "priority": "P1",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-020/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "profiles/dockuri.json",
+    "tests/test_dockuri_manifest.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "7467dbe5d12477248c9383624a985865c561a36b",
+    "targetBranch": "main",
+    "outcome": "Declare closed read-only DockURI catalog manifest profiles/dockuri.json binding validate_return_package, validate_return_zip, verify_pre_publication_gate, and verify_publication_readback without granting execution or import authority.",
+    "nonGoals": [
+      "Modifying src/check_runs.py, schemas/*, or .governance/*.",
+      "Touching foreign worktrees (ticket-014, ticket-017).",
+      "Granting execution, auto-import, approval, or publication authority."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 20,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Place profiles/dockuri.json under integration-owned profiles/** (leaving foreign-owned governance config untouched) and verify strict JSON, secret-freedom, closed schemas, HOLD invariants, and live callable resolution via tests/test_dockuri_manifest.py.",
+      "components": [
+        {
+          "name": "dockuri-manifest",
+          "paths": [
+            "profiles/dockuri.json",
+            "tests/test_dockuri_manifest.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "Add profiles/dockuri.json declaring 4 proc://wellmanifest-validation-attestation/*/v1 URIs."
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "ruff check tests/test_dockuri_manifest.py",
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p test_dockuri_manifest.py -v"
+        ],
+        "evidence": "All manifest checks and smoke invocation pass with zero skips and zero lint issues."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -q",
+          "PYTHONDONTWRITEBYTECODE=1 python3 src/attestation_check.py self-test"
+        ],
+        "evidence": "Full unit test suite passes and ATTEST-PASS confirms v1 fixtures intact."
+      },
+      {
+        "criterion": "AC-03",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m compileall -q src tests",
+          "PYTHONDONTWRITEBYTECODE=1 ./project/governance-check.sh"
+        ],
+        "evidence": "Clean compileall and GOV-PASS."
+      }
+    ]
+  }
+}
