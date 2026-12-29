@@ -29,6 +29,7 @@ from urg_markdown_receipt import (  # noqa: E402
     URG_EXT_INDEX_MARKDOWN_SCHEMA,
     URG_GAP_PRIORITY_MARKDOWN_SCHEMA,
     URG_LIFECYCLE_SUMMARY_MARKDOWN_SCHEMA,
+    URG_MARKDOWN_ALLOWED_STATUSES_BY_SCHEMA,
     URG_MARKDOWN_RECEIPT_SCHEMAS,
     URG_TEXT_GAP_MARKDOWN_SCHEMA,
     validate_urg_markdown_receipt,
@@ -116,7 +117,7 @@ def _all_nine_valid_receipts() -> list[dict]:
         {
             "schema": URG_EVIDENCE_READBACK_MARKDOWN_SCHEMA,
             "valid": True,
-            "status": "HOLD",
+            "status": "PASS",
             "readback_digest": rep,
             "markdown_digest": md_sha,
             "markdown": md,
@@ -304,6 +305,113 @@ class UrgMarkdownReceiptTests(unittest.TestCase):
             zres = validate_return_zip(zpath, expected_scope=SCOPE, expected_audience="client")
             self.assertEqual(zres["status"], "FAIL")
             self.assertIn("secret_detected", zres["findings"])
+
+    def test_schema_local_statuses_and_cross_schema_rejection(self) -> None:
+        self.assertEqual(
+            set(URG_MARKDOWN_ALLOWED_STATUSES_BY_SCHEMA),
+            set(URG_MARKDOWN_RECEIPT_SCHEMAS),
+        )
+        base_by_schema = {r["schema"]: r for r in _all_nine_valid_receipts()}
+
+        def _with_status(schema: str, status: str) -> dict:
+            rec = dict(base_by_schema[schema])
+            key = (
+                "current_state"
+                if schema == URG_LIFECYCLE_SUMMARY_MARKDOWN_SCHEMA
+                else ("state" if schema == URG_ASSESSMENT_MARKDOWN_SCHEMA else "status")
+            )
+            md = f"# {schema}\n\n- {key}: `{status}`\n"
+            rec[key] = status
+            rec["markdown"] = md
+            rec["markdown_digest"] = _md_sha(md)
+            return rec
+
+        positive_cases = (
+            (URG_TEXT_GAP_MARKDOWN_SCHEMA, "RESOLVED_ADVISORY"),
+            (URG_TEXT_GAP_MARKDOWN_SCHEMA, "HOLD"),
+            (URG_EXT_INDEX_MARKDOWN_SCHEMA, "VERIFIED"),
+            (URG_EXT_INDEX_MARKDOWN_SCHEMA, "HOLD"),
+            (URG_EVIDENCE_JOIN_MARKDOWN_SCHEMA, "QUALIFIED"),
+            (URG_EVIDENCE_JOIN_MARKDOWN_SCHEMA, "HOLD"),
+            (URG_GAP_PRIORITY_MARKDOWN_SCHEMA, "READY_FOR_PROPOSAL"),
+            (URG_GAP_PRIORITY_MARKDOWN_SCHEMA, "HOLD"),
+            (URG_EVIDENCE_READBACK_MARKDOWN_SCHEMA, "PASS"),
+            (URG_EVIDENCE_READBACK_MARKDOWN_SCHEMA, "UNKNOWN"),
+            (URG_CRITERION_FILE_AUDIT_MARKDOWN_SCHEMA, "PASS"),
+            (URG_CRITERION_FILE_AUDIT_MARKDOWN_SCHEMA, "UNKNOWN"),
+            (URG_CRITERION_GAPS_MARKDOWN_SCHEMA, "PASS"),
+            (URG_CRITERION_GAPS_MARKDOWN_SCHEMA, "UNKNOWN"),
+            (URG_LIFECYCLE_SUMMARY_MARKDOWN_SCHEMA, "opened"),
+            (URG_LIFECYCLE_SUMMARY_MARKDOWN_SCHEMA, "resolved"),
+            (URG_LIFECYCLE_SUMMARY_MARKDOWN_SCHEMA, "reopened"),
+            (URG_ASSESSMENT_MARKDOWN_SCHEMA, "unknown"),
+            (URG_ASSESSMENT_MARKDOWN_SCHEMA, "access_denied"),
+            (URG_ASSESSMENT_MARKDOWN_SCHEMA, "partial"),
+            (URG_ASSESSMENT_MARKDOWN_SCHEMA, "resolved"),
+            (URG_ASSESSMENT_MARKDOWN_SCHEMA, "contradicted"),
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            tp = Path(tmp)
+            for idx, (schema, status) in enumerate(positive_cases):
+                with self.subTest(schema=schema, status=status):
+                    rec = _with_status(schema, status)
+                    self.assertEqual(validate_urg_markdown_receipt(rec), [])
+                    files = {f"urg/ok-{idx}.json": json.dumps(rec).encode("utf-8")}
+                    zpath, manifest = _write_zip(tp / f"ok-{idx}.zip", files)
+                    pkg = validate_return_package(
+                        manifest,
+                        files_bytes=files,
+                        urg_markdown_receipts=[rec],
+                        expected_scope=SCOPE,
+                        expected_audience="client",
+                    )
+                    self.assertEqual((pkg["status"], pkg["findings"]), ("PASS", ()))
+                    zres = validate_return_zip(
+                        zpath, expected_scope=SCOPE, expected_audience="client"
+                    )
+                    self.assertEqual((zres["status"], zres["findings"]), ("PASS", ()))
+
+            negative_cases = (
+                (URG_TEXT_GAP_MARKDOWN_SCHEMA, "READY_FOR_PROPOSAL"),
+                (URG_GAP_PRIORITY_MARKDOWN_SCHEMA, "RESOLVED_ADVISORY"),
+                (URG_EVIDENCE_JOIN_MARKDOWN_SCHEMA, "VERIFIED"),
+                (URG_EVIDENCE_READBACK_MARKDOWN_SCHEMA, "HOLD"),
+                (URG_GAP_PRIORITY_MARKDOWN_SCHEMA, "PASS"),
+                (URG_TEXT_GAP_MARKDOWN_SCHEMA, "FAIL"),
+            )
+            for idx, (schema, bad_status) in enumerate(negative_cases):
+                with self.subTest(schema=schema, bad_status=bad_status):
+                    rec = _with_status(schema, bad_status)
+                    self.assertEqual(
+                        validate_urg_markdown_receipt(rec),
+                        ["urg_markdown_receipt_invalid"],
+                    )
+                    files = {f"urg/bad-{idx}.json": json.dumps(rec).encode("utf-8")}
+                    zpath, _ = _write_zip(tp / f"bad-{idx}.zip", files)
+                    zres = validate_return_zip(
+                        zpath, expected_scope=SCOPE, expected_audience="client"
+                    )
+                    self.assertEqual(zres["status"], "FAIL")
+                    self.assertIn("urg_markdown_receipt_invalid", zres["findings"])
+
+            for idx, schema in enumerate((
+                URG_EVIDENCE_READBACK_MARKDOWN_SCHEMA,
+                URG_CRITERION_FILE_AUDIT_MARKDOWN_SCHEMA,
+                URG_CRITERION_GAPS_MARKDOWN_SCHEMA,
+            )):
+                with self.subTest(schema=schema, status="FAIL"):
+                    rec = _with_status(schema, "FAIL")
+                    self.assertEqual(
+                        validate_urg_markdown_receipt(rec),
+                        ["urg_markdown_receipt_failed"],
+                    )
+                    files = {f"urg/fail-{idx}.json": json.dumps(rec).encode("utf-8")}
+                    zpath, _ = _write_zip(tp / f"fail-{idx}.zip", files)
+                    zres = validate_return_zip(
+                        zpath, expected_scope=SCOPE, expected_audience="client"
+                    )
+                    self.assertEqual(zres["status"], "FAIL")
+                    self.assertIn("urg_markdown_receipt_failed", zres["findings"])
 
     def test_backwards_compatibility_without_markdown_receipts(self) -> None:
         files = {"README.md": b"# Plain package\n"}

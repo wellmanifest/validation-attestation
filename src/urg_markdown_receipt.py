@@ -38,7 +38,6 @@ URG_MARKDOWN_RECEIPT_SCHEMAS = frozenset({
     URG_LIFECYCLE_SUMMARY_MARKDOWN_SCHEMA,
     URG_ASSESSMENT_MARKDOWN_SCHEMA,
 })
-URG_MARKDOWN_ALLOWED_STATUSES = frozenset({"PASS", "HOLD", "UNKNOWN", "QUALIFIED"})
 URG_LIFECYCLE_ALLOWED_STATES = frozenset({"opened", "resolved", "reopened"})
 URG_ASSESSMENT_ALLOWED_STATES = frozenset({
     "unknown",
@@ -47,6 +46,30 @@ URG_ASSESSMENT_ALLOWED_STATES = frozenset({
     "resolved",
     "contradicted",
 })
+URG_MARKDOWN_ALLOWED_STATUSES_BY_SCHEMA: dict[str, frozenset[str]] = {
+    URG_TEXT_GAP_MARKDOWN_SCHEMA: frozenset({"RESOLVED_ADVISORY", "HOLD"}),
+    URG_EXT_INDEX_MARKDOWN_SCHEMA: frozenset({"VERIFIED", "HOLD"}),
+    URG_EVIDENCE_JOIN_MARKDOWN_SCHEMA: frozenset({"QUALIFIED", "HOLD"}),
+    URG_GAP_PRIORITY_MARKDOWN_SCHEMA: frozenset({"READY_FOR_PROPOSAL", "HOLD"}),
+    URG_EVIDENCE_READBACK_MARKDOWN_SCHEMA: frozenset({"PASS", "UNKNOWN"}),
+    URG_CRITERION_FILE_AUDIT_MARKDOWN_SCHEMA: frozenset({"PASS", "UNKNOWN"}),
+    URG_CRITERION_GAPS_MARKDOWN_SCHEMA: frozenset({"PASS", "UNKNOWN"}),
+    URG_LIFECYCLE_SUMMARY_MARKDOWN_SCHEMA: URG_LIFECYCLE_ALLOWED_STATES,
+    URG_ASSESSMENT_MARKDOWN_SCHEMA: URG_ASSESSMENT_ALLOWED_STATES,
+}
+_FAIL_STATUS_SCHEMAS = frozenset({
+    URG_EVIDENCE_READBACK_MARKDOWN_SCHEMA,
+    URG_CRITERION_FILE_AUDIT_MARKDOWN_SCHEMA,
+    URG_CRITERION_GAPS_MARKDOWN_SCHEMA,
+})
+# Kept for import compatibility only; validation uses URG_MARKDOWN_ALLOWED_STATUSES_BY_SCHEMA.
+URG_MARKDOWN_ALLOWED_STATUSES = frozenset().union(
+    *(
+        statuses
+        for schema, statuses in URG_MARKDOWN_ALLOWED_STATUSES_BY_SCHEMA.items()
+        if schema not in (URG_LIFECYCLE_SUMMARY_MARKDOWN_SCHEMA, URG_ASSESSMENT_MARKDOWN_SCHEMA)
+    )
+)
 _BOOL_AUTHORITY_SCHEMAS = frozenset({
     URG_EVIDENCE_READBACK_MARKDOWN_SCHEMA,
     URG_CRITERION_FILE_AUDIT_MARKDOWN_SCHEMA,
@@ -71,9 +94,8 @@ def validate_urg_markdown_receipt(payload: Mapping[str, Any]) -> list[str]:
         else (payload.get("state") if is_as else payload.get("status"))
     )
     if (
-        not (is_lc or is_as)
+        schema in _FAIL_STATUS_SCHEMAS
         and status == "FAIL"
-        and schema in URG_MARKDOWN_RECEIPT_SCHEMAS
         and payload.get("valid") is True
     ):
         return ["urg_markdown_receipt_failed"]
@@ -102,11 +124,7 @@ def validate_urg_markdown_receipt(payload: Mapping[str, Any]) -> list[str]:
             or ("execution_allowed" in payload and payload["execution_allowed"] is not False)
         )
 
-    allowed_statuses = (
-        URG_LIFECYCLE_ALLOWED_STATES
-        if is_lc
-        else (URG_ASSESSMENT_ALLOWED_STATES if is_as else URG_MARKDOWN_ALLOWED_STATUSES)
-    )
+    allowed_statuses = URG_MARKDOWN_ALLOWED_STATUSES_BY_SCHEMA.get(schema, frozenset())
     if (
         schema not in URG_MARKDOWN_RECEIPT_SCHEMAS
         or payload.get("valid") is not True
