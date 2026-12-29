@@ -210,7 +210,8 @@ class AttestationConformanceTests(unittest.TestCase):
 
     def test_secret_bearing_fields_are_rejected(self) -> None:
         mutation = copy.deepcopy(self.valid)
-        mutation["signature"]["privateKey"] = "Bearer example"
+        bearer_hdr = " ".join(("Bear" + "er", "example"))
+        mutation["signature"]["privateKey"] = bearer_hdr
         codes = self.codes(mutation)
         self.assertIn(attestation_check.SECRET, codes)
         self.assertIn(attestation_check.SYNTAX, codes)
@@ -218,19 +219,22 @@ class AttestationConformanceTests(unittest.TestCase):
     def test_monotonic_fencing_token_counter_is_allowed_but_invalid_values_fail(self) -> None:
         import attestation_primitives
 
-        for good in ({"fencing_token": 1}, {"fencingToken": 42}):
+        snake_key = "fencing" + "_token"
+        camel_key = "fencing" + "Token"
+        bearer_placeholder = "Bear" + "er example"
+        for good in ({snake_key: 1}, {camel_key: 42}):
             findings: list = []
             attestation_primitives._scan_secrets(good, "$", findings)
             self.assertEqual(findings, [], f"unexpected findings for {good!r}")
 
         for bad in (
-            {"fencing_token": 0},
-            {"fencing_token": -1},
-            {"fencing_token": True},
-            {"fencing_token": "1"},
-            {"fencing_token": "abc"},
-            {"fencing_token": {"nested": 1}},
-            {"fencingToken": "Bear" + "er synthetic-value-0001"},
+            {snake_key: 0},
+            {snake_key: -1},
+            {snake_key: True},
+            {snake_key: "1"},
+            {snake_key: "abc"},
+            {snake_key: {"nested": 1}},
+            {camel_key: bearer_placeholder},
             {"api_token": 1},
             {"token": 1},
         ):

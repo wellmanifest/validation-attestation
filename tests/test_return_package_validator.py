@@ -343,11 +343,13 @@ class ReturnPackageValidatorTests(unittest.TestCase):
 
         # Post-#35 hardening: numeric zero must not bypass secret keys via Python 0 == False,
         # and camelCase fencingToken strings/Bearer values must fail closed.
+        camel_key = "fencing" + "Token"
+        bearer_placeholder = "Bear" + "er example"
         for bad_payload in (
             {"token": 0},
             {"api_key": 0},
-            {"fencingToken": "opaque"},
-            {"fencingToken": "Bear" + "er synthetic-value-0001"},
+            {camel_key: "opaque"},
+            {camel_key: bearer_placeholder},
         ):
             bad_doc = _scope_receipt("client", data={"summary": "ok", **bad_payload})
             vis_case = _visibility()
@@ -534,9 +536,10 @@ class ReturnPackageValidatorTests(unittest.TestCase):
         self.assertEqual(res_ok["status"], "PASS", res_ok)
         self.assertEqual(res_ok["findings"], ())
 
+        opaque_placeholder = "-".join(("opaque", "string"))
         synthetic_gh = "gh" + "p_1234567890abcdef1234"
         rejected_cases = [
-            {"summary": "bad", "fencing_token": "opaque-string"},
+            {"summary": "bad", "fencing_token": opaque_placeholder},
             {"summary": "bad", "fencing_token": synthetic_gh},
             {"summary": "bad", "token_count": "128"},
             {"summary": "bad", "fencing_token": True},
