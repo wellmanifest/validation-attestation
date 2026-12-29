@@ -1,0 +1,97 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-027",
+  "summary": "Add read-only independent criterion acceptance verifier for Atlas r6.61",
+  "workstream": "integration",
+  "classification": {
+    "kind": "FEATURE",
+    "priority": "P0",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-027/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/criterion_acceptance_verifier.py",
+    "tests/test_criterion_acceptance_verifier.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "9b6287addac08bac657a95cfa21ad7c28730dd47",
+    "targetBranch": "main",
+    "outcome": "Add stdlib-only src/criterion_acceptance_verifier.py and zero-skip tests/test_criterion_acceptance_verifier.py implementing the Atlas r6.61 P0 Step A1 read-only independent criterion acceptance verifier with exact criterion/evidence/fixture SHA-256 verification, actor separation, code-review-only rejection, replay/chronology guards, and HOLD invariants.",
+    "nonGoals": [
+      "Modifying profiles/dockuri.json or existing modules in src/.",
+      "Executing external commands, mutating Planfile/live repositories, or recording real acceptance without explicit owner authorization.",
+      "Granting execution, import, approval, acceptance, or production authority.",
+      "Touching foreign worktrees (ticket-014, ticket-017, ticket-024, ticket-025, ticket-026)."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 25,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Add a pure stdlib-only verifier module reusing the repo's fail-closed SHA-256 canonicalization, independent actor separation, symlink-safe reads, and HOLD verdict posture without changing any existing file or DockURI catalog.",
+      "components": [
+        {
+          "name": "criterion-acceptance-verifier",
+          "paths": [
+            "src/criterion_acceptance_verifier.py",
+            "tests/test_criterion_acceptance_verifier.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "Expose verify_criterion_acceptance_attestation and verify_criterion_evidence_files in src/criterion_acceptance_verifier.py."
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest tests/test_criterion_acceptance_verifier.py -v"
+        ],
+        "evidence": "All positive and negative scenarios (CODE_REVIEW_ONLY, VERIFIED_PASS/FAIL/UNKNOWN, self-review, replay, stale version, digest/scope mismatch, chronology inversion, fixture tamper, secret/host-path/PAN leak, symlink escape) pass with 0 skips."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "ruff check src/criterion_acceptance_verifier.py tests/test_criterion_acceptance_verifier.py",
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -q",
+          "PYTHONDONTWRITEBYTECODE=1 python3 src/attestation_check.py self-test",
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m compileall -q src tests"
+        ],
+        "evidence": "Zero ruff errors, full unittest suite green with zero skips, ATTEST-PASS, and clean compileall."
+      },
+      {
+        "criterion": "AC-03",
+        "commands": [
+          "./project/governance-check.sh",
+          "wellman check --json",
+          "PYTHONDONTWRITEBYTECODE=1 wellman cotutorial run fleet-check --root . --json"
+        ],
+        "evidence": "GOV-PASS (0 errors, 0 warnings), Wellman specification passes, and CoTutorial fleet-check receipt is verified."
+      }
+    ]
+  }
+}
