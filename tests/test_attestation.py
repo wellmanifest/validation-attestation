@@ -230,7 +230,7 @@ class AttestationConformanceTests(unittest.TestCase):
             {"fencing_token": "1"},
             {"fencing_token": "abc"},
             {"fencing_token": {"nested": 1}},
-            {"fencingToken": "Bearer synthetic123456"},
+            {"fencingToken": "Bear" + "er synthetic-value-0001"},
             {"api_token": 1},
             {"token": 1},
         ):

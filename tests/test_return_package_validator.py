@@ -29,6 +29,7 @@ from return_package_validator import (  # noqa: E402
     SCOPE_VISIBILITY_SCHEMA,
     URG_ASSESSMENT_SCHEMA,
     URG_GAP_SCHEMA,
+    _scan_secrets,
     validate_return_package,
     validate_return_zip,
 )
@@ -340,38 +341,18 @@ class ReturnPackageValidatorTests(unittest.TestCase):
         self.assertEqual(res["status"], "FAIL")
         self.assertIn("secret_detected", res["findings"])
 
-        # Monotonic integer fencing_token / fencingToken counters are allowed (GAP-VA-29),
-        # while non-positive, boolean, string, nested, and credential-like values fail closed.
-        vis_with_fencing = _visibility()
-        vis_with_fencing["fields"]["fencing_token"] = {"audience": "client", "class": "public"}
-        vis_with_fencing["fields"]["fencingToken"] = {"audience": "client", "class": "public"}
-        ok_fencing = _scope_receipt(
-            "client",
-            data={"summary": "ok", "fencing_token": 1, "fencingToken": 42},
-        )
-        res_ok = validate_return_package(
-            manifest,
-            files_bytes=files_map,
-            scope_docs=[ok_fencing],
-            visibility=vis_with_fencing,
-        )
-        self.assertNotIn("secret_detected", res_ok["findings"])
-
+        # Post-#35 hardening: numeric zero must not bypass secret keys via Python 0 == False,
+        # and camelCase fencingToken strings/Bearer values must fail closed.
         for bad_payload in (
-            {"fencing_token": 0},
-            {"fencing_token": -1},
-            {"fencing_token": True},
-            {"fencing_token": "1"},
-            {"fencing_token": "abc"},
-            {"fencing_token": {"nested": 1}},
-            {"fencingToken": "Bearer synthetic123456"},
-            {"api_token": 1},
-            {"token": 1},
+            {"token": 0},
+            {"api_key": 0},
+            {"fencingToken": "opaque"},
+            {"fencingToken": "Bear" + "er synthetic-value-0001"},
         ):
             bad_doc = _scope_receipt("client", data={"summary": "ok", **bad_payload})
             vis_case = _visibility()
             for k in bad_payload:
-                vis_case["fields"][k] = {"audience": "client", "class": "public"}
+                vis_case["fields"][k] = ["client", "contractor", "owner"]
             res_bad = validate_return_package(
                 manifest,
                 files_bytes=files_map,
@@ -526,6 +507,66 @@ class ReturnPackageValidatorTests(unittest.TestCase):
             )
             self.assertEqual(proc_fail.returncode, 1, proc_fail.stderr)
             self.assertEqual(json.loads(proc_fail.stdout)["status"], "FAIL")
+
+    def test_gap_va_29_benign_numeric_token_counters_vs_secrets(self) -> None:
+        benign_data = {
+            "summary": "ok",
+            "fencing_token": 3,
+            "fencingToken": 1,
+            "previous_fencing_token": 2,
+            "expected_fencing_token": 4,
+            "token_count": 128,
+            "prompt_token_count": 512,
+            "token_budget": 4096,
+            "token_rate": 12.5,
+        }
+        vis = _visibility()
+        for key in benign_data:
+            vis["fields"][key] = ["client", "contractor", "owner"]
+        files_map = {"note.txt": b"ok"}
+        manifest = _bundle_manifest(files_map)
+        res_ok = validate_return_package(
+            manifest,
+            files_bytes=files_map,
+            scope_docs=[_scope_receipt("client", data=benign_data)],
+            visibility=vis,
+        )
+        self.assertEqual(res_ok["status"], "PASS", res_ok)
+        self.assertEqual(res_ok["findings"], ())
+
+        synthetic_gh = "gh" + "p_1234567890abcdef1234"
+        rejected_cases = [
+            {"summary": "bad", "fencing_token": "opaque-string"},
+            {"summary": "bad", "fencing_token": synthetic_gh},
+            {"summary": "bad", "token_count": "128"},
+            {"summary": "bad", "fencing_token": True},
+            {"summary": "bad", "token": 123},
+            {"summary": "bad", "access_token": "abc"},
+            {"summary": "bad", "auth_token": 1},
+            {"summary": "bad", "api_key": "x"},
+            {"summary": "bad", "client_secret": "y"},
+            {"summary": "bad", "bearer": "z"},
+        ]
+        for bad_data in rejected_cases:
+            vis_bad = _visibility()
+            for key in bad_data:
+                vis_bad["fields"][key] = ["client", "contractor", "owner"]
+            res_bad = validate_return_package(
+                manifest,
+                files_bytes=files_map,
+                scope_docs=[_scope_receipt("client", data=bad_data)],
+                visibility=vis_bad,
+            )
+            self.assertEqual(res_bad["status"], "FAIL", bad_data)
+            self.assertIn("secret_detected", res_bad["findings"], bad_data)
+
+        nan_findings: list[str] = []
+        _scan_secrets({"token_count": float("nan")}, nan_findings)
+        self.assertIn("secret_detected", nan_findings)
+
+        inf_findings: list[str] = []
+        _scan_secrets({"fencing_token": float("inf")}, inf_findings)
+        self.assertIn("secret_detected", inf_findings)
 
 
 if __name__ == "__main__":

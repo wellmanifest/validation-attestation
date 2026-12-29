@@ -25,9 +25,9 @@
   "conflictsWith": [],
   "integrationTicket": null,
   "delivery": {
-    "acceptedBaseSha": "f78043835e63bfb6c3633699285bb7d20672ed12",
+    "acceptedBaseSha": "ae10e4221215cf9c87d3ba861915b7ae3874e74d",
     "targetBranch": "main",
-    "outcome": "Allow exact keys fencing_token and fencingToken strictly when value is a positive integer (type(value) is int and value >= 1) in both secret scanners (src/return_package_validator.py and src/attestation_primitives.py) to resolve GAP-VA-29 without weakening secret detection.",
+    "outcome": "Follow-up to merged #35 (ae10e422): align src/attestation_primitives.py to allow strictly monotonic integer fencing_token/fencingToken (type(value) is int and value >= 1) while failing closed on invalid values, and harden src/return_package_validator.py against Python 0 == False bypass on secret keys, camelCase fencingToken strings, and Bearer values.",
     "nonGoals": [
       "Allowing strings, booleans, zero, negative numbers, dicts, or any credential-like value under fencing_token/fencingToken.",
       "Relaxing _DENIED_FIELD_MARKERS, _SECRET_KEY_RE, or _SENSITIVE_RE/_SECRET_VALUE_PATTERNS for any other field."
