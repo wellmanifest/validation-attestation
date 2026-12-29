@@ -387,6 +387,75 @@ class SoakWindowVerifierTests(unittest.TestCase):
             self.assertEqual(dup_verdict["soak_status"], "REJECTED")
             self.assertTrue(any(f.startswith("io_error:") for f in dup_verdict["findings"]))
 
+    def test_urireactor_project_readback_criterion_states_supported_fail_closed(self) -> None:
+        audit = _make_audit()
+        nested = verify_soak_window_receipts(
+            audit,
+            criteria_snapshot={
+                "schema": "uritime.urireactor/project-readback/v1",
+                "summary": {"criterion_states": {"UNKNOWN": 564}},
+            },
+            producer_actor="agent:urireactor",
+            verifier_actor="agent:va-verifier",
+        )
+        self.assertEqual(nested["criteria_status"], "UNKNOWN")
+        self.assertEqual(
+            nested["criteria"],
+            {
+                "status": "UNKNOWN",
+                "total": 564,
+                "verified": 0,
+                "failed": 0,
+                "unknown": 564,
+                "findings": [],
+            },
+        )
+        self.assertEqual(nested["production_gate"], "HOLD")
+
+        mixed = verify_soak_window_receipts(
+            audit,
+            criteria_snapshot={
+                "criterion_states": {"VERIFIED": 2, "FAILED": 1, "UNKNOWN": 3},
+                "verifier_actor": "agent:independent-criteria",
+            },
+            producer_actor="agent:urireactor",
+            verifier_actor="agent:va-verifier",
+        )
+        self.assertEqual(mixed["criteria_status"], "FAIL")
+        self.assertEqual(mixed["criteria"]["total"], 6)
+        self.assertEqual(mixed["criteria"]["verified"], 2)
+        self.assertEqual(mixed["criteria"]["failed"], 1)
+        self.assertEqual(mixed["criteria"]["unknown"], 3)
+        self.assertEqual(mixed["criteria"]["findings"], [])
+
+        self_attest = verify_soak_window_receipts(
+            audit,
+            criteria_snapshot={
+                "criterion_states": {"VERIFIED": 10},
+                "verifier_actor": "agent:urireactor",
+            },
+            producer_actor="agent:urireactor",
+            verifier_actor="agent:va-verifier",
+        )
+        self.assertEqual(self_attest["criteria_status"], "FAIL")
+        self.assertIn("criteria_self_attestation_forbidden", self_attest["criteria"]["findings"])
+
+        for bad_states in (
+            {"MAYBE": 1},
+            {"UNKNOWN": True},
+            {"UNKNOWN": -1},
+            {},
+            {"VERIFIED": 0, "FAILED": 0, "UNKNOWN": 0},
+        ):
+            bad = verify_soak_window_receipts(
+                audit,
+                criteria_snapshot={"summary": {"criterion_states": bad_states}},
+                producer_actor="agent:urireactor",
+                verifier_actor="agent:va-verifier",
+            )
+            self.assertEqual(bad["criteria_status"], "FAIL", f"expected FAIL for {bad_states!r}")
+            self.assertIn("invalid_criteria_counts", bad["criteria"]["findings"])
+
 
 if __name__ == "__main__":
     unittest.main()

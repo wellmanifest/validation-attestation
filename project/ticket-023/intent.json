@@ -1,0 +1,91 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-023",
+  "summary": "Support urireactor readback criterion_states in soak verifier",
+  "workstream": "integration",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P0",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-023/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/soak_window_verifier.py",
+    "tests/test_soak_window_verifier.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "967d83069a5af7fe34eec3a0aed194b3488100c1",
+    "targetBranch": "main",
+    "outcome": "Accept urireactor project-readback criterion_states mappings (top-level or summary.criterion_states) fail-closed in _evaluate_criteria without relaxing flat-count validation, self-attestation checks, or HOLD posture.",
+    "nonGoals": [
+      "Modifying _recompute_from_receipts or any replay logic from ticket-022.",
+      "Modifying profiles/dockuri.json, schemas/*, or .governance/*.",
+      "Touching foreign worktrees (ticket-014, ticket-017)."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 20,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Keep existing flat {total, verified, failed, unknown} validation unchanged when any flat key is present, and when all flat keys are absent accept a non-empty criterion_states mapping (top-level or summary.criterion_states) strictly over closed keys {VERIFIED, FAILED, UNKNOWN} with non-negative int values summing to > 0.",
+      "components": [
+        {
+          "name": "soak-window-verifier",
+          "paths": [
+            "src/soak_window_verifier.py",
+            "tests/test_soak_window_verifier.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "ruff check src/soak_window_verifier.py tests/test_soak_window_verifier.py tests/test_dockuri_manifest.py",
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -q"
+        ],
+        "evidence": "All unit tests pass with zero skips and zero ruff errors."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 src/attestation_check.py self-test",
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m compileall -q src tests"
+        ],
+        "evidence": "ATTEST-PASS and clean compileall."
+      },
+      {
+        "criterion": "AC-03",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 ./project/governance-check.sh"
+        ],
+        "evidence": "GOV-PASS (0 errors, 0 warnings)."
+      }
+    ]
+  }
+}
