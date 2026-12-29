@@ -197,6 +197,7 @@ _SECRET_KEY_RE = re.compile(
     r"access[_-]?key|client[_-]?secret|auth[_-]?header|bearer)(?:$|[_-])",
     re.IGNORECASE,
 )
+_FENCING_TOKEN_KEYS = frozenset({"fencing_token", "fencingToken"})
 
 # Constructed dynamically so this validator module carries no literal token prefixes.
 _SECRET_VALUE_PATTERNS = tuple(
@@ -208,6 +209,7 @@ _SECRET_VALUE_PATTERNS = tuple(
         r"\bpa_" + r"at_[A-Za-z0-9_-]{8,}",
         r"\blk_" + r"svc_[A-Za-z0-9_-]{8,}",
         r"\bAK" + r"IA[0-9A-Z]{16}\b",
+        r"(?i)\bbear" + r"er\s+[a-z0-9._~+/=-]{8,}",
     )
 )
 
@@ -257,11 +259,22 @@ def _add_finding(findings: list[str], code: str) -> None:
         findings.append(code)
 
 
+def _is_monotonic_fencing_token(key: str, value: Any) -> bool:
+    return key in _FENCING_TOKEN_KEYS and type(value) is int and value >= 1
+
+
 def _scan_secrets(value: Any, findings: list[str], *, path: str = "$") -> None:
     if isinstance(value, Mapping):
         for key, child in value.items():
-            if isinstance(key, str) and _SECRET_KEY_RE.search(key):
-                if child not in (None, "", False):
+            if isinstance(key, str) and (
+                key in _FENCING_TOKEN_KEYS or _SECRET_KEY_RE.search(key)
+            ):
+                if (
+                    not _is_monotonic_fencing_token(key, child)
+                    and child is not None
+                    and child != ""
+                    and child is not False
+                ):
                     _add_finding(findings, "secret_detected")
                     return
             _scan_secrets(child, findings, path=f"{path}.{key}")

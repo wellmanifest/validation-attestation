@@ -215,6 +215,30 @@ class AttestationConformanceTests(unittest.TestCase):
         self.assertIn(attestation_check.SECRET, codes)
         self.assertIn(attestation_check.SYNTAX, codes)
 
+    def test_monotonic_fencing_token_counter_is_allowed_but_invalid_values_fail(self) -> None:
+        import attestation_primitives
+
+        for good in ({"fencing_token": 1}, {"fencingToken": 42}):
+            findings: list = []
+            attestation_primitives._scan_secrets(good, "$", findings)
+            self.assertEqual(findings, [], f"unexpected findings for {good!r}")
+
+        for bad in (
+            {"fencing_token": 0},
+            {"fencing_token": -1},
+            {"fencing_token": True},
+            {"fencing_token": "1"},
+            {"fencing_token": "abc"},
+            {"fencing_token": {"nested": 1}},
+            {"fencingToken": "Bearer synthetic123456"},
+            {"api_token": 1},
+            {"token": 1},
+        ):
+            findings = []
+            attestation_primitives._scan_secrets(bad, "$", findings)
+            codes = [item.code for item in findings]
+            self.assertIn(attestation_check.SECRET, codes, f"expected SECRET for {bad!r}")
+
     def test_profile_enforces_stage_modes_and_principal_separation(self) -> None:
         mutation = copy.deepcopy(self.profile)
         publish = next(item for item in mutation["bindings"] if item["stage"] == "publish")

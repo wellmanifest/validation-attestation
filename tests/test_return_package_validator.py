@@ -340,6 +340,47 @@ class ReturnPackageValidatorTests(unittest.TestCase):
         self.assertEqual(res["status"], "FAIL")
         self.assertIn("secret_detected", res["findings"])
 
+        # Monotonic integer fencing_token / fencingToken counters are allowed (GAP-VA-29),
+        # while non-positive, boolean, string, nested, and credential-like values fail closed.
+        vis_with_fencing = _visibility()
+        vis_with_fencing["fields"]["fencing_token"] = {"audience": "client", "class": "public"}
+        vis_with_fencing["fields"]["fencingToken"] = {"audience": "client", "class": "public"}
+        ok_fencing = _scope_receipt(
+            "client",
+            data={"summary": "ok", "fencing_token": 1, "fencingToken": 42},
+        )
+        res_ok = validate_return_package(
+            manifest,
+            files_bytes=files_map,
+            scope_docs=[ok_fencing],
+            visibility=vis_with_fencing,
+        )
+        self.assertNotIn("secret_detected", res_ok["findings"])
+
+        for bad_payload in (
+            {"fencing_token": 0},
+            {"fencing_token": -1},
+            {"fencing_token": True},
+            {"fencing_token": "1"},
+            {"fencing_token": "abc"},
+            {"fencing_token": {"nested": 1}},
+            {"fencingToken": "Bearer synthetic123456"},
+            {"api_token": 1},
+            {"token": 1},
+        ):
+            bad_doc = _scope_receipt("client", data={"summary": "ok", **bad_payload})
+            vis_case = _visibility()
+            for k in bad_payload:
+                vis_case["fields"][k] = {"audience": "client", "class": "public"}
+            res_bad = validate_return_package(
+                manifest,
+                files_bytes=files_map,
+                scope_docs=[bad_doc],
+                visibility=vis_case,
+            )
+            self.assertEqual(res_bad["status"], "FAIL", f"expected FAIL for {bad_payload!r}")
+            self.assertIn("secret_detected", res_bad["findings"], f"missing for {bad_payload!r}")
+
         # Disallowed audience field.
         leaked = _scope_receipt("client", data={"summary": "ok", "internal_notes": "leak"})
         res = validate_return_package(

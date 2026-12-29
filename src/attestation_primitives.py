@@ -212,6 +212,18 @@ def _digest(value: Any, path: str, findings: list[Finding], code: str = SUBJECT)
         _add(findings, code, path, "exact SHA-256 digest required")
 
 
+_FENCING_TOKEN_KEYS = frozenset({"fencing_token", "fencingToken"})
+
+
+def _is_monotonic_fencing_token(key: Any, value: Any) -> bool:
+    return (
+        isinstance(key, str)
+        and key in _FENCING_TOKEN_KEYS
+        and type(value) is int
+        and value >= 1
+    )
+
+
 def _scan_secrets(value: Any, path: str, findings: list[Finding], depth: int = 0) -> None:
     stack: list[tuple[Any, str, int]] = [(value, path, depth)]
     while stack:
@@ -223,7 +235,13 @@ def _scan_secrets(value: Any, path: str, findings: list[Finding], depth: int = 0
             for key, nested in reversed(list(current.items())):
                 normalized = re.sub(r"[^a-z]", "", str(key).lower())
                 if any(part in normalized for part in _DENIED_FIELD_MARKERS):
-                    _add(findings, SECRET, f"{cur_path}/{key}", "secret-bearing field is forbidden")
+                    if not _is_monotonic_fencing_token(key, nested):
+                        _add(
+                            findings,
+                            SECRET,
+                            f"{cur_path}/{key}",
+                            "secret-bearing field is forbidden",
+                        )
                 stack.append((nested, f"{cur_path}/{key}", cur_depth + 1))
         elif isinstance(current, list):
             for index in range(len(current) - 1, -1, -1):
