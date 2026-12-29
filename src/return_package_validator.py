@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.util
 import json
 import re
 import stat
@@ -21,6 +22,30 @@ import zipfile
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
+
+
+def _load_urg_markdown_receipt_module() -> Any:
+    if __package__:
+        from . import urg_markdown_receipt
+
+        return urg_markdown_receipt
+    try:
+        import urg_markdown_receipt
+
+        return urg_markdown_receipt
+    except ImportError:
+        mod_path = Path(__file__).with_name("urg_markdown_receipt.py")
+        spec = importlib.util.spec_from_file_location("_va_urg_markdown_receipt", mod_path)
+        if spec is None or spec.loader is None:  # pragma: no cover
+            raise RuntimeError("Unable to load urg_markdown_receipt module")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
+
+_urg_md = _load_urg_markdown_receipt_module()
+URG_MARKDOWN_RECEIPT_SCHEMAS = _urg_md.URG_MARKDOWN_RECEIPT_SCHEMAS
+validate_urg_markdown_receipt = _urg_md.validate_urg_markdown_receipt
 
 RETURN_VALIDATION_SCHEMA = "wellmanifest.validation-attestation/return-package-verdict/v1"
 RETURN_BUNDLE_SCHEMA = "wellmanifest.report/return-bundle/v1"
@@ -674,11 +699,12 @@ def _verify_report(
 def _verify_urg(
     gaps: Sequence[Mapping[str, Any]],
     assessments: Sequence[Mapping[str, Any]],
+    urg_markdown_receipts: Sequence[Mapping[str, Any]] = (),
     *,
     require_complete: bool,
     findings: list[str],
 ) -> dict[str, Any]:
-    if not gaps and not assessments:
+    if not gaps and not assessments and not urg_markdown_receipts:
         return {"status": "NOT_PRESENT", "gaps": 0, "assessments": 0}
     before = len(findings)
 
@@ -728,10 +754,21 @@ def _verify_urg(
         elif require_complete and state in UNRESOLVED_URG_STATES:
             _add_finding(findings, "urg_assessment_unresolved")
 
+    for receipt in urg_markdown_receipts:
+        for code in validate_urg_markdown_receipt(receipt):
+            _add_finding(findings, code)
+
     new_findings = findings[before:]
     hard = [f for f in new_findings if f not in _UNKNOWN_FINDINGS]
     status = "FAIL" if hard else ("UNKNOWN" if new_findings else "PASS")
-    return {"status": status, "gaps": len(gaps), "assessments": len(assessments)}
+    result: dict[str, Any] = {
+        "status": status,
+        "gaps": len(gaps),
+        "assessments": len(assessments),
+    }
+    if urg_markdown_receipts:
+        result["markdown_receipts"] = len(urg_markdown_receipts)
+    return result
 
 
 def _build_verdict(
@@ -782,6 +819,7 @@ def validate_return_package(
     report_doc: Mapping[str, Any] | None = None,
     urg_gaps: Sequence[Mapping[str, Any]] = (),
     urg_assessments: Sequence[Mapping[str, Any]] = (),
+    urg_markdown_receipts: Sequence[Mapping[str, Any]] = (),
     visibility: Mapping[str, Any] | None = None,
     expected_scope: str | None = None,
     expected_audience: str | None = None,
@@ -800,7 +838,13 @@ def validate_return_package(
         require_complete=require_complete,
         findings=findings,
     )
-    all_json_docs: list[Any] = [manifest, *scope_docs, *urg_gaps, *urg_assessments]
+    all_json_docs: list[Any] = [
+        manifest,
+        *scope_docs,
+        *urg_gaps,
+        *urg_assessments,
+        *urg_markdown_receipts,
+    ]
     if report_doc is not None:
         all_json_docs.append(report_doc)
     scope_layer = _verify_scope(
@@ -816,6 +860,7 @@ def validate_return_package(
     urg_layer = _verify_urg(
         urg_gaps,
         urg_assessments,
+        urg_markdown_receipts,
         require_complete=require_complete,
         findings=findings,
     )
@@ -937,6 +982,7 @@ def validate_return_zip(
     report_doc: Mapping[str, Any] | None = None
     urg_gaps: list[Mapping[str, Any]] = []
     urg_assessments: list[Mapping[str, Any]] = []
+    urg_markdown_receipts: list[Mapping[str, Any]] = []
     extra_json_docs: list[Any] = []
     for name, raw in sorted(files_bytes.items()):
         if name == MANIFEST_FILE or not name.endswith(".json"):
@@ -958,6 +1004,8 @@ def validate_return_zip(
             urg_gaps.append(doc)
         elif schema == URG_ASSESSMENT_SCHEMA:
             urg_assessments.append(doc)
+        elif isinstance(schema, str) and schema in URG_MARKDOWN_RECEIPT_SCHEMAS:
+            urg_markdown_receipts.append(doc)
         else:
             extra_json_docs.append(doc)
 
@@ -976,6 +1024,7 @@ def validate_return_zip(
         report_doc=report_doc,
         urg_gaps=urg_gaps,
         urg_assessments=urg_assessments,
+        urg_markdown_receipts=urg_markdown_receipts,
         visibility=visibility,
         expected_scope=expected_scope,
         expected_audience=expected_audience,
