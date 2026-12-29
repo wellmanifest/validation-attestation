@@ -183,6 +183,155 @@
           "findings": {"type": "array", "items": {"type": "object"}}
         }
       }
+    },
+    {
+      "id": "verify_soak_window_receipts",
+      "name": "verify_soak_window_receipts",
+      "uri": "proc://wellmanifest-validation-attestation/verify-soak-window-receipts/v1",
+      "desc": "Independently verify soak continuity audit metadata and optional raw immutable observer receipts with strict criteria separation and zero authority.",
+      "effects": ["pure"],
+      "runtimeRef": "src/soak_window_verifier.py:verify_soak_window_receipts",
+      "tags": ["validation-attestation", "reactor", "r4", "soak-verifier"],
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["soak_audit", "producer_actor", "verifier_actor"],
+        "properties": {
+          "soak_audit": {"type": "object"},
+          "receipts": {"type": ["array", "null"], "items": {"type": "object"}},
+          "criteria_snapshot": {"type": ["object", "null"]},
+          "producer_actor": {"type": "string", "minLength": 1},
+          "verifier_actor": {"type": "string", "minLength": 1},
+          "target_hours": {"type": "integer", "minimum": 1},
+          "max_p95_latency_s": {"type": "number", "exclusiveMinimum": 0},
+          "expected_seq_step": {"type": "integer", "minimum": 1}
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema",
+          "soak_status",
+          "criteria_status",
+          "receipts_independently_recomputed",
+          "receipt_verification_scope",
+          "meets_target_duration",
+          "clean_window",
+          "target_hours",
+          "target_us",
+          "elapsed_us",
+          "producer_actor",
+          "verifier_actor",
+          "recomputed_window",
+          "criteria",
+          "findings",
+          "verdict_digest",
+          "authority",
+          "auto_import",
+          "execution_allowed",
+          "acceptance_granted",
+          "production_gate"
+        ],
+        "properties": {
+          "schema": {"const": "wellmanifest.validation-attestation/soak-window-verdict/v1"},
+          "soak_status": {"type": "string", "enum": ["VERIFIED_RECEIPTS", "VERIFIED_SUMMARY_ONLY", "INCOMPLETE_DURATION", "DEGRADED", "REJECTED"]},
+          "criteria_status": {"type": "string", "enum": ["PASS", "UNKNOWN", "FAIL"]},
+          "receipts_independently_recomputed": {"type": "boolean"},
+          "receipt_verification_scope": {"type": "string"},
+          "meets_target_duration": {"type": "boolean"},
+          "clean_window": {"type": "boolean"},
+          "target_hours": {"type": "integer"},
+          "target_us": {"type": ["integer", "null"]},
+          "elapsed_us": {"type": ["integer", "null"]},
+          "producer_actor": {"type": "string"},
+          "verifier_actor": {"type": "string"},
+          "recomputed_window": {"type": ["object", "null"]},
+          "criteria": {"type": "object"},
+          "findings": {"type": "array", "items": {"type": "string"}},
+          "verdict_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+          "authority": {"const": false},
+          "auto_import": {"const": false},
+          "execution_allowed": {"const": false},
+          "acceptance_granted": {"const": false},
+          "production_gate": {"const": "HOLD"}
+        }
+      }
+    },
+    {
+      "id": "verify_soak_window_files",
+      "name": "verify_soak_window_files",
+      "uri": "proc://wellmanifest-validation-attestation/verify-soak-window-files/v1",
+      "desc": "Read strict JSON/JSONL soak audit artifacts without following symlinks and verify soak continuity separately from criteria acceptance.",
+      "effects": ["read"],
+      "runtimeRef": "src/soak_window_verifier.py:verify_soak_window_files",
+      "tags": ["validation-attestation", "reactor", "r4", "soak-verifier"],
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["soak_audit_path", "producer_actor", "verifier_actor"],
+        "properties": {
+          "soak_audit_path": {"type": "string", "minLength": 1},
+          "observer_log_path": {"type": ["string", "null"]},
+          "criteria_path": {"type": ["string", "null"]},
+          "producer_actor": {"type": "string", "minLength": 1},
+          "verifier_actor": {"type": "string", "minLength": 1},
+          "target_hours": {"type": "integer", "minimum": 1},
+          "max_p95_latency_s": {"type": "number", "exclusiveMinimum": 0},
+          "expected_seq_step": {"type": "integer", "minimum": 1},
+          "max_bytes": {"type": "integer", "minimum": 1}
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema",
+          "soak_status",
+          "criteria_status",
+          "receipts_independently_recomputed",
+          "receipt_verification_scope",
+          "meets_target_duration",
+          "clean_window",
+          "target_hours",
+          "target_us",
+          "elapsed_us",
+          "producer_actor",
+          "verifier_actor",
+          "recomputed_window",
+          "criteria",
+          "findings",
+          "verdict_digest",
+          "authority",
+          "auto_import",
+          "execution_allowed",
+          "acceptance_granted",
+          "production_gate"
+        ],
+        "properties": {
+          "schema": {"const": "wellmanifest.validation-attestation/soak-window-verdict/v1"},
+          "soak_status": {"type": "string", "enum": ["VERIFIED_RECEIPTS", "VERIFIED_SUMMARY_ONLY", "INCOMPLETE_DURATION", "DEGRADED", "REJECTED"]},
+          "criteria_status": {"type": "string", "enum": ["PASS", "UNKNOWN", "FAIL"]},
+          "receipts_independently_recomputed": {"type": "boolean"},
+          "receipt_verification_scope": {"type": "string"},
+          "meets_target_duration": {"type": "boolean"},
+          "clean_window": {"type": "boolean"},
+          "target_hours": {"type": "integer"},
+          "target_us": {"type": ["integer", "null"]},
+          "elapsed_us": {"type": ["integer", "null"]},
+          "producer_actor": {"type": "string"},
+          "verifier_actor": {"type": "string"},
+          "recomputed_window": {"type": ["object", "null"]},
+          "criteria": {"type": "object"},
+          "findings": {"type": "array", "items": {"type": "string"}},
+          "verdict_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+          "authority": {"const": false},
+          "auto_import": {"const": false},
+          "execution_allowed": {"const": false},
+          "acceptance_granted": {"const": false},
+          "production_gate": {"const": "HOLD"}
+        }
+      }
     }
   ]
 }

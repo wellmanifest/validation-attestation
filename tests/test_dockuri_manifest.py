@@ -70,7 +70,7 @@ class ValidationAttestationDockuriManifestTests(unittest.TestCase):
         self.assertIs(manifest["grants_execution_authority"], False)
 
         ops = manifest["operations"]
-        self.assertEqual(len(ops), 4)
+        self.assertEqual(len(ops), 6)
         ids = [op["id"] for op in ops]
         uris = [op["uri"] for op in ops]
         self.assertEqual(len(ids), len(set(ids)))
@@ -87,14 +87,22 @@ class ValidationAttestationDockuriManifestTests(unittest.TestCase):
             self.assertIs(op["outputSchema"]["additionalProperties"], False)
 
         by_id = {op["id"]: op for op in ops}
-        for op_id in ("validate_return_package", "validate_return_zip"):
+        for op_id in (
+            "validate_return_package",
+            "validate_return_zip",
+            "verify_soak_window_receipts",
+            "verify_soak_window_files",
+        ):
             props = by_id[op_id]["outputSchema"]["properties"]
             self.assertIs(props["authority"]["const"], False)
             self.assertIs(props["auto_import"]["const"], False)
             self.assertIs(props["execution_allowed"]["const"], False)
             self.assertIs(props["acceptance_granted"]["const"], False)
             self.assertEqual(props["production_gate"]["const"], "HOLD")
-            self.assertIn("gap-reg-validate-return-008", by_id[op_id]["tags"])
+            if op_id.startswith("validate_return"):
+                self.assertIn("gap-reg-validate-return-008", by_id[op_id]["tags"])
+            else:
+                self.assertIn("soak-verifier", by_id[op_id]["tags"])
 
     def test_runtime_refs_resolve_and_smoke_invoke(self) -> None:
         manifest = _load_strict(MANIFEST_PATH)
