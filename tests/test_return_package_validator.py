@@ -364,6 +364,35 @@ class ReturnPackageValidatorTests(unittest.TestCase):
             self.assertEqual(res_bad["status"], "FAIL", f"expected FAIL for {bad_payload!r}")
             self.assertIn("secret_detected", res_bad["findings"], f"missing for {bad_payload!r}")
 
+        # Bare PKCS#8 and labeled private key headers must all fail closed.
+        key_suffix = "PRIV" + "ATE KEY-----"
+        for label in ("", "RSA ", "EC ", "OPENSSH ", "ENCRYPTED "):
+            pem_header = f"-----BEGIN {label}{key_suffix}"
+            bad_pem = _scope_receipt("client", data={"summary": pem_header})
+            res_pem = validate_return_package(
+                manifest,
+                files_bytes=files_map,
+                scope_docs=[bad_pem],
+                visibility=_visibility(),
+            )
+            self.assertEqual(res_pem["status"], "FAIL", f"expected FAIL for label={label!r}")
+            self.assertIn("secret_detected", res_pem["findings"], f"missing for label={label!r}")
+
+        # Benign numeric fencing_token and token_count metadata remain allowed.
+        benign_vis = _visibility()
+        benign_vis["fields"]["fencing_token"] = ["client", "contractor", "owner"]
+        benign_vis["fields"]["token_count"] = ["client", "contractor", "owner"]
+        ok_counters = _scope_receipt(
+            "client", data={"summary": "ok", "fencing_token": 1, "token_count": 0}
+        )
+        res_ok = validate_return_package(
+            manifest,
+            files_bytes=files_map,
+            scope_docs=[ok_counters],
+            visibility=benign_vis,
+        )
+        self.assertNotIn("secret_detected", res_ok["findings"])
+
         # Disallowed audience field.
         leaked = _scope_receipt("client", data={"summary": "ok", "internal_notes": "leak"})
         res = validate_return_package(
