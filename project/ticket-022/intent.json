@@ -1,0 +1,90 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-022",
+  "summary": "Allow idempotent accepted/repeated observer replays in soak_window_verifier without relaxing conflict checks",
+  "workstream": "integration",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P1",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-022/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/soak_window_verifier.py",
+    "tests/test_soak_window_verifier.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "28db55a9b704536cfd02c40b74ddac5d13bfd570",
+    "targetBranch": "main",
+    "outcome": "Treat identical-payload accepted/repeated observer receipt pairs as idempotent replays (repeated_entries += 1) while preserving fail-closed receipt_seq_conflict rejection on payload mutations and non-replay accept discrepancies.",
+    "nonGoals": [
+      "Relaxing duration, latency, authority, or criteria-separation checks.",
+      "Modifying profiles/dockuri.json or touching foreign worktrees."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 20,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Compute payload digest excluding 'accept' in _recompute_from_receipts() and accept duplicate seq only when digests match and accepts are equal or form {'accepted', 'repeated'}.",
+      "components": [
+        {
+          "name": "soak-window-verifier",
+          "paths": [
+            "src/soak_window_verifier.py",
+            "tests/test_soak_window_verifier.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "ruff check src/soak_window_verifier.py tests/test_soak_window_verifier.py",
+          "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src python3 -m unittest discover -s tests -v"
+        ],
+        "evidence": "All unit tests pass with zero skips and zero ruff errors."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 src/soak_window_verifier.py --help"
+        ],
+        "evidence": "Live raw observer.log returns VERIFIED_RECEIPTS with findings=[] and repeated_entries=1."
+      },
+      {
+        "criterion": "AC-03",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 ./project/governance-check.sh",
+          "wellman check"
+        ],
+        "evidence": "GOV-PASS (0 errors, 0 warnings) and 0 wellman errors."
+      }
+    ]
+  }
+}

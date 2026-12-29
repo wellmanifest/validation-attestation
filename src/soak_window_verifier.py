@@ -75,6 +75,9 @@ def _is_finite_pos(value: Any) -> bool:
     return type(value) in (int, float) and math.isfinite(value) and value > 0
 
 
+_IDEMPOTENT_REPLAY_ACCEPTS = frozenset({"accepted", "repeated"})
+
+
 def _canonical_sha256(value: Any) -> str:
     raw = json.dumps(
         value,
@@ -84,6 +87,11 @@ def _canonical_sha256(value: Any) -> str:
         allow_nan=False,
     ).encode("utf-8")
     return hashlib.sha256(raw).hexdigest()
+
+
+def _receipt_payload_digest(record: Mapping[str, Any]) -> str:
+    """Digest receipt payload excluding the replay-marker ``accept`` field."""
+    return _canonical_sha256({k: v for k, v in record.items() if k != "accept"})
 
 
 def _parse_instant(raw: Any) -> datetime.datetime:
@@ -279,12 +287,26 @@ def _recompute_from_receipts(
         except ValueError:
             hard_findings.append("invalid_receipt_timestamp")
             continue
-        rec_digest = _canonical_sha256(dict(record))
+        rec_digest = _receipt_payload_digest(record)
         if seq in entries_by_seq:
-            _, _, prev_digest = entries_by_seq[seq]
-            if prev_digest != rec_digest:
+            _, prev_rec, prev_digest = entries_by_seq[seq]
+            prev_accept = prev_rec.get("accept")
+            cur_accept = record.get("accept")
+            is_idempotent_replay = (
+                prev_digest == rec_digest
+                and (
+                    prev_accept == cur_accept
+                    or {prev_accept, cur_accept} == _IDEMPOTENT_REPLAY_ACCEPTS
+                )
+            )
+            if not is_idempotent_replay:
                 hard_findings.append("receipt_seq_conflict")
             else:
+                if (
+                    {prev_accept, cur_accept} == _IDEMPOTENT_REPLAY_ACCEPTS
+                    and cur_accept == "accepted"
+                ):
+                    entries_by_seq[seq] = (obs_ts, record, rec_digest)
                 repeated_entries += 1
             continue
         entries_by_seq[seq] = (obs_ts, record, rec_digest)
