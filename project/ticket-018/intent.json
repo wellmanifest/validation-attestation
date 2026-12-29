@@ -1,0 +1,95 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-018",
+  "summary": "Verify pre-publication gate and read-back receipts",
+  "workstream": "integration",
+  "classification": {
+    "kind": "FEATURE",
+    "priority": "P0",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-018/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "spec/VALIDATION_ATTESTATION_STANDARD.md",
+    "src/publication_readback.py",
+    "tests/test_publication_readback.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "3839e97cfec37a421df3918d540caaaf2dc96fb6",
+    "targetBranch": "main",
+    "outcome": "Pre-publication gate verification binds live state, anti-replay nonce/audience, optional profile principal alignment, and required check-run coverage; post-publication read-back distinguishes merge proof from independent effect read-back and autonomous-validator-proof from manual-owner-override.",
+    "nonGoals": [
+      "Do not call GitHub APIs or collect live check runs.",
+      "Do not approve or merge pull requests.",
+      "Do not change the validation attestation v1 schema or src/check_runs.py."
+    ],
+    "complexity": "M",
+    "estimatedMinutes": 35,
+    "budgets": {
+      "maxImplementationFiles": 3,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Add pure-stdlib src/publication_readback.py composing attestation_check.validate_document and check_runs.evaluate without modifying existing v1 attestation schema or check_runs.py, document section 6.1 in the spec, and verify with zero-skip unit tests.",
+      "components": [
+        {
+          "name": "publication-readback",
+          "paths": [
+            "src/publication_readback.py",
+            "tests/test_publication_readback.py",
+            "spec/VALIDATION_ATTESTATION_STANDARD.md"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "Add src/publication_readback.py library API and CLI (pre-publish, readback) and document section 6.1."
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -v"
+        ],
+        "evidence": "All existing and new publication read-back unit tests pass with 0 skips."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 src/attestation_check.py self-test"
+        ],
+        "evidence": "ATTEST-PASS confirms v1 attestation and profile fixtures remain intact."
+      },
+      {
+        "criterion": "AC-03",
+        "commands": [
+          "ruff check src/publication_readback.py tests/test_publication_readback.py",
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m compileall -q src tests",
+          "PYTHONDONTWRITEBYTECODE=1 ./project/governance-check.sh"
+        ],
+        "evidence": "Zero ruff errors on new files, clean compileall, and GOV-PASS."
+      }
+    ]
+  }
+}
