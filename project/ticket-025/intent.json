@@ -1,0 +1,95 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-025",
+  "summary": "Add read-only Wellman acceptance gate verifier for Atlas r6.55",
+  "workstream": "integration",
+  "classification": {
+    "kind": "FEATURE",
+    "priority": "P0",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-025/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/wellman_gate_verifier.py",
+    "tests/test_wellman_gate_acceptance.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "0d26f412fab7264249d6f21c2fceeeafbbdd0e16",
+    "targetBranch": "main",
+    "outcome": "Add stdlib-only src/wellman_gate_verifier.py and tests/test_wellman_gate_acceptance.py implementing the Atlas r6.55 WELLMAN-GATE.md read-only acceptance gate verifier with real-bytes fixture hashing, strict NOT_RUN/scope/replay/separation discipline, and HOLD invariants.",
+    "nonGoals": [
+      "Modifying profiles/dockuri.json or existing modules in src/.",
+      "Executing external commands, mutating live repositories, or auto-remediating findings.",
+      "Granting execution, import, approval, acceptance, or production authority.",
+      "Touching foreign worktrees (ticket-014, ticket-017, ticket-024)."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 25,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Add a pure stdlib-only verifier module reusing the repo's fail-closed SHA-256 canonicalization, independent actor separation, and HOLD verdict posture without changing any existing file or DockURI catalog.",
+      "components": [
+        {
+          "name": "wellman-gate-verifier",
+          "paths": [
+            "src/wellman_gate_verifier.py",
+            "tests/test_wellman_gate_acceptance.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "Expose verify_wellman_gate_audit and evaluate_synthetic_fixture_dir in src/wellman_gate_verifier.py."
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest tests/test_wellman_gate_acceptance.py -v"
+        ],
+        "evidence": "All compliant, noncompliant, NOT_RUN, replay, scope, leakage, and criterion-binding scenarios pass with HOLD invariants."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "ruff check src/wellman_gate_verifier.py tests/test_wellman_gate_acceptance.py",
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -q",
+          "PYTHONDONTWRITEBYTECODE=1 python3 src/attestation_check.py self-test",
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m compileall -q src tests"
+        ],
+        "evidence": "Zero ruff errors, full unittest suite green with zero skips, ATTEST-PASS, and clean compileall."
+      },
+      {
+        "criterion": "AC-03",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 ./project/governance-check.sh"
+        ],
+        "evidence": "GOV-PASS (0 errors, 0 warnings)."
+      }
+    ]
+  }
+}
