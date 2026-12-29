@@ -1,0 +1,95 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-024",
+  "summary": "Disambiguate validate_return_package logical name in DockURI catalog",
+  "workstream": "integration",
+  "classification": {
+    "kind": "FEATURE",
+    "priority": "P1",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-024/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "profiles/dockuri.json",
+    "tests/test_dockuri_manifest.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "3be8c10fa79dbd4227dac59150618128145b1e9e",
+    "targetBranch": "main",
+    "outcome": "Rename the DockURI catalog entry id/name from validate_return_package to validate_attestation_return_package in profiles/dockuri.json to resolve the Atlas r6.54 Priority C cross-repo bare logical-name collision with wellmanifest/report while preserving the distinct URI, runtimeRef, schemas, effects, tags, and HOLD posture.",
+    "nonGoals": [
+      "Modifying src/return_package_validator.py:validate_return_package function name or behavior.",
+      "Changing URI proc://wellmanifest-validation-attestation/validate-return-package/v1.",
+      "Modifying schemas/*, .governance/*, or other operations in profiles/dockuri.json.",
+      "Touching foreign worktrees (ticket-014, ticket-017)."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 15,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Disambiguate the bare logical name solely at the catalog id/name layer in profiles/dockuri.json while keeping uri, runtimeRef, inputSchema, outputSchema, effects, and tags unchanged, and update tests/test_dockuri_manifest.py to assert the disambiguation and smoke-invoke through the renamed key.",
+      "components": [
+        {
+          "name": "dockuri-manifest",
+          "paths": [
+            "profiles/dockuri.json",
+            "tests/test_dockuri_manifest.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "Rename DockURI catalog id/name validate_return_package -> validate_attestation_return_package in profiles/dockuri.json (URI unchanged)."
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest tests/test_dockuri_manifest.py -v"
+        ],
+        "evidence": "Manifest uses validate_attestation_return_package, excludes bare validate_return_package, preserves URI and runtimeRef, and passes smoke invocation."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "ruff check tests/test_dockuri_manifest.py",
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -q",
+          "PYTHONDONTWRITEBYTECODE=1 python3 src/attestation_check.py self-test",
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m compileall -q src tests"
+        ],
+        "evidence": "All unit tests pass with zero skips, ATTEST-PASS, clean compileall, and zero ruff errors."
+      },
+      {
+        "criterion": "AC-03",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 ./project/governance-check.sh"
+        ],
+        "evidence": "GOV-PASS (0 errors, 0 warnings)."
+      }
+    ]
+  }
+}
