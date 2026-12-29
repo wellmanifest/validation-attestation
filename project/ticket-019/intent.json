@@ -21,5 +21,73 @@
   "stacks": [],
   "dependsOn": [],
   "conflictsWith": [],
-  "integrationTicket": null
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "f74458913d04ed2e8dca695feb3862110f9ccf62",
+    "targetBranch": "main",
+    "outcome": "A pure-stdlib read-only return-package validator verifies archive and manifest SHA-256 digests, Scope export visibility and secret hygiene, Report v2 delivery-plan binding, and URG v1alpha2/v1alpha1 closed schemas with deterministic PASS/UNKNOWN/FAIL verdicts and HOLD non-authority invariants.",
+    "nonGoals": [
+      "Do not modify existing v1 attestation schema, src/check_runs.py, or schemas/*.",
+      "Do not call external APIs, extract ZIP entries to disk, or grant execution/import/approval authority.",
+      "Do not touch foreign worktrees (ticket-014, ticket-017)."
+    ],
+    "complexity": "M",
+    "estimatedMinutes": 35,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Add pure-stdlib src/return_package_validator.py implementing four read-only validation layers and a verify-zip CLI, verified by zero-skip unit tests in tests/test_return_package_validator.py.",
+      "components": [
+        {
+          "name": "return-package-validator",
+          "paths": [
+            "src/return_package_validator.py",
+            "tests/test_return_package_validator.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "Add src/return_package_validator.py library API (validate_return_package, validate_return_zip) and verify-zip CLI."
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -q"
+        ],
+        "evidence": "49 unit tests pass with 0 skips covering manifest, Scope, Report v2, and URG v1alpha2 layers."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 src/attestation_check.py self-test"
+        ],
+        "evidence": "ATTEST-PASS confirms v1 attestation and profile fixtures remain intact."
+      },
+      {
+        "criterion": "AC-03",
+        "commands": [
+          "ruff check src/return_package_validator.py tests/test_return_package_validator.py",
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m compileall -q src tests",
+          "PYTHONDONTWRITEBYTECODE=1 ./project/governance-check.sh"
+        ],
+        "evidence": "Zero ruff errors, clean compileall, and GOV-PASS."
+      }
+    ]
+  }
 }
