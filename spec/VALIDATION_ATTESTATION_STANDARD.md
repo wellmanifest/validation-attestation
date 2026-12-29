@@ -88,6 +88,36 @@ PR, head, base, ticket, grant, policy and profile state and compare them with
 the attestation. Publication is a separate receipt. Merge is not proof of the
 intended effect; ticket closure requires subsequent read-back/EQL evidence.
 
+### 6.1 Pre-publication gate and read-back verification
+
+`src/publication_readback.py` implements the deterministic checks for section 6:
+
+- **Pre-publication gate** (`wellmanifest.validation/live-state/v1` ->
+  `wellmanifest.validation/pre-publication-decision/v1`): binds all ten
+  non-principal subject fields against resolved live state, checks exact
+  audience and single-use nonce consumption, requires `outcome == "approved"`,
+  optionally verifies stage principal alignment against a
+  `wellmanifest.validation/profile/v1` document (`attest`, `verify`, `publish`),
+  evaluates required check runs via `src/check_runs.py` as of `observedAt`, and
+  confirms every required check appears as `success` in the attestation before
+  `observedAt`. A passing decision returns `mergeProvesEffect: false` and
+  `requiresReadback: true`.
+- **Publication read-back** (`wellmanifest.validation/publication-receipt/v1`
+  -> `wellmanifest.validation/publication-readback/v1`): binds the receipt to
+  the attestation subject, `attestationId`, `consumedNonce`, and merge
+  chronology (`issuedAt <= mergedAt < expiresAt` and `verifiedAt <= mergedAt`).
+  It distinguishes `autonomous-validator-proof` (requiring an approved
+  attestation, matching publisher, `validator-app`/`publisher` merge actor, and
+  independence from the implementer) from `manual-owner-override` (never
+  reported as autonomous Validator proof). Optional post-merge check-run audits
+  re-evaluate runs as of `mergedAt` so later `skipped` runs cannot mask
+  pre-merge failures.
+- **Effect read-back separation**: `mergeVerified` does not establish the
+  intended effect. `effectVerified` and `closureReady` become `true` only when
+  a separate `effectReadback` with `status == "verified"`,
+  `observedAt >= mergedAt`, and an observer distinct from the implementer is
+  present.
+
 ## 7. Ownership
 
 Wellmanifest owns this contract. Subactor owns Validator Apps, protected
