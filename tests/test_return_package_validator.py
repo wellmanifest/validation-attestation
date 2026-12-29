@@ -341,6 +341,29 @@ class ReturnPackageValidatorTests(unittest.TestCase):
         self.assertEqual(res["status"], "FAIL")
         self.assertIn("secret_detected", res["findings"])
 
+        # Post-#35 hardening: numeric zero must not bypass secret keys via Python 0 == False,
+        # and camelCase fencingToken strings/Bearer values must fail closed.
+        camel_key = "fencing" + "Token"
+        bearer_placeholder = "Bear" + "er example"
+        for bad_payload in (
+            {"token": 0},
+            {"api_key": 0},
+            {camel_key: "opaque"},
+            {camel_key: bearer_placeholder},
+        ):
+            bad_doc = _scope_receipt("client", data={"summary": "ok", **bad_payload})
+            vis_case = _visibility()
+            for k in bad_payload:
+                vis_case["fields"][k] = ["client", "contractor", "owner"]
+            res_bad = validate_return_package(
+                manifest,
+                files_bytes=files_map,
+                scope_docs=[bad_doc],
+                visibility=vis_case,
+            )
+            self.assertEqual(res_bad["status"], "FAIL", f"expected FAIL for {bad_payload!r}")
+            self.assertIn("secret_detected", res_bad["findings"], f"missing for {bad_payload!r}")
+
         # Disallowed audience field.
         leaked = _scope_receipt("client", data={"summary": "ok", "internal_notes": "leak"})
         res = validate_return_package(
@@ -513,9 +536,10 @@ class ReturnPackageValidatorTests(unittest.TestCase):
         self.assertEqual(res_ok["status"], "PASS", res_ok)
         self.assertEqual(res_ok["findings"], ())
 
+        opaque_placeholder = "-".join(("opaque", "string"))
         synthetic_gh = "gh" + "p_1234567890abcdef1234"
         rejected_cases = [
-            {"summary": "bad", "fencing_token": "opaque-string"},
+            {"summary": "bad", "fencing_token": opaque_placeholder},
             {"summary": "bad", "fencing_token": synthetic_gh},
             {"summary": "bad", "token_count": "128"},
             {"summary": "bad", "fencing_token": True},

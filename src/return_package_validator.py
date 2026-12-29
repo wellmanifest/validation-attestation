@@ -225,6 +225,7 @@ _SECRET_VALUE_PATTERNS = tuple(
         r"\bpa_" + r"at_[A-Za-z0-9_-]{8,}",
         r"\blk_" + r"svc_[A-Za-z0-9_-]{8,}",
         r"\bAK" + r"IA[0-9A-Z]{16}\b",
+        r"(?i)\bbear" + r"er\s+[a-z0-9._~+/=-]{8,}",
     )
 )
 
@@ -277,8 +278,16 @@ def _add_finding(findings: list[str], code: str) -> None:
 def _scan_secrets(value: Any, findings: list[str], *, path: str = "$") -> None:
     if isinstance(value, Mapping):
         for key, child in value.items():
-            if isinstance(key, str) and _SECRET_KEY_RE.search(key):
-                if child not in (None, "", False) and not _is_benign_token_counter(key, child):
+            if isinstance(key, str) and (
+                bool(_NON_SECRET_TOKEN_COUNTER_KEY_RE.fullmatch(key))
+                or _SECRET_KEY_RE.search(key)
+            ):
+                if (
+                    child is not None
+                    and child != ""
+                    and child is not False
+                    and not _is_benign_token_counter(key, child)
+                ):
                     _add_finding(findings, "secret_detected")
                     return
             _scan_secrets(child, findings, path=f"{path}.{key}")

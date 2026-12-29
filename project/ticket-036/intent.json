@@ -1,0 +1,92 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-036",
+  "summary": "Allow monotonic integer fencing_token without weakening secret scan",
+  "workstream": "integration",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P1",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-036/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/attestation_primitives.py",
+    "src/return_package_validator.py",
+    "tests/test_attestation.py",
+    "tests/test_return_package_validator.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "ae10e4221215cf9c87d3ba861915b7ae3874e74d",
+    "targetBranch": "main",
+    "outcome": "Follow-up to merged #35 (ae10e422): align src/attestation_primitives.py to allow strictly monotonic integer fencing_token/fencingToken (type(value) is int and value >= 1) while failing closed on invalid values, and harden src/return_package_validator.py against Python 0 == False bypass on secret keys, camelCase fencingToken strings, and Bearer values.",
+    "nonGoals": [
+      "Allowing strings, booleans, zero, negative numbers, dicts, or any credential-like value under fencing_token/fencingToken.",
+      "Relaxing _DENIED_FIELD_MARKERS, _SECRET_KEY_RE, or _SENSITIVE_RE/_SECRET_VALUE_PATTERNS for any other field."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 20,
+    "budgets": {
+      "maxImplementationFiles": 4,
+      "maxAffectedComponents": 2,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Add a strict _is_monotonic_fencing_token(key, value) guard in src/return_package_validator.py and src/attestation_primitives.py and add positive and fail-closed negative regression tests.",
+      "components": [
+        {
+          "name": "return-package-secret-scan",
+          "paths": [
+            "src/return_package_validator.py",
+            "tests/test_return_package_validator.py"
+          ]
+        },
+        {
+          "name": "attestation-secret-scan",
+          "paths": [
+            "src/attestation_primitives.py",
+            "tests/test_attestation.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s tests -p 'test_*.py' -q",
+          "PYTHONDONTWRITEBYTECODE=1 python3 -B src/attestation_check.py self-test"
+        ],
+        "evidence": "All unit tests and self-test pass with zero skips, accepting int >= 1 fencing_token/fencingToken and rejecting all non-monotonic or secret-bearing values."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "ruff check src/ tests/",
+          "PYTHONDONTWRITEBYTECODE=1 ./project/governance-check.sh"
+        ],
+        "evidence": "Zero ruff errors and governance gate reports GOV-PASS."
+      }
+    ]
+  }
+}
