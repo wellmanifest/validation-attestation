@@ -1,0 +1,81 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-028",
+  "summary": "Validate all 8 URG Markdown receipt schemas in return_package_validator",
+  "workstream": "integration",
+  "classification": {
+    "kind": "FEATURE",
+    "priority": "P1",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-028/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/return_package_validator.py",
+    "src/urg_markdown_receipt.py",
+    "tests/test_urg_markdown_receipt.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "d77c6f2caca9f2bd2255f66280a5f476620d97a7",
+    "targetBranch": "main",
+    "outcome": "Add stdlib-only src/urg_markdown_receipt.py (all 8 URG Markdown schemas matching wellmanifest/urg#30-#41 and wellmanifest/report@c2b8b2a), wire it backwards-compatibly into src/return_package_validator.py (validate_return_package and validate_return_zip), and add unit/ZIP tests in tests/test_urg_markdown_receipt.py.",
+    "nonGoals": [
+      "Modifying DockURI catalogs or foreign worktrees (ticket-014, ticket-017, ticket-024, ticket-025, ticket-026).",
+      "Granting execution, import, approval, acceptance, or production authority."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 20,
+    "budgets": {
+      "maxImplementationFiles": 3,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Pure stdlib helper module src/urg_markdown_receipt.py loaded cleanly under package, sys.path, and importlib execution modes, preserving exact verdict_digest outputs for callers without URG Markdown receipts.",
+      "components": [
+        {
+          "name": "urg-markdown-receipt-validation",
+          "paths": [
+            "src/urg_markdown_receipt.py",
+            "src/return_package_validator.py",
+            "tests/test_urg_markdown_receipt.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "Add optional urg_markdown_receipts keyword argument to validate_return_package and validate URG Markdown receipt JSON entries in validate_return_zip."
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s tests -p 'test_*.py'",
+          "ruff check src/urg_markdown_receipt.py src/return_package_validator.py tests/test_urg_markdown_receipt.py",
+          "PYTHONDONTWRITEBYTECODE=1 python3 -B src/attestation_check.py self-test",
+          "./project/governance-check.sh"
+        ],
+        "evidence": "project/ticket-028/README.md"
+      }
+    ]
+  }
+}
