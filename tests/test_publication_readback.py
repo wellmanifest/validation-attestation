@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import contextlib
 import copy
+import hashlib
 import io
 import json
 import sys
@@ -630,6 +631,47 @@ class PublicationReadbackTests(unittest.TestCase):
                 )
             self.assertEqual(code_sym, 1)
             self.assertIn("symlink input is forbidden", out_sym.getvalue())
+
+    def test_pr_18_criterion_evidence_is_strict_pinned_and_hold(self) -> None:
+        evidence_path = ROOT / "docs" / "evidence" / "PR-18.json"
+        raw = evidence_path.read_text(encoding="utf-8")
+        self.assertNotIn("/home/", raw)
+        self.assertNotIn("/Users/", raw)
+
+        def unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
+            out: dict[str, object] = {}
+            for key, value in pairs:
+                if key in out:
+                    raise ValueError(f"duplicate JSON key: {key}")
+                out[key] = value
+            return out
+
+        doc = json.loads(raw, object_pairs_hook=unique_object)
+        self.assertEqual(doc["schema"], "wellmanifest.urg/criterion-evidence-record/v1alpha1")
+        self.assertEqual(doc["task_ref"], "wellmanifest/validation-attestation/va-readback-01")
+        self.assertEqual(doc["repository"], "wellmanifest/validation-attestation")
+        self.assertEqual(doc["pr_number"], 18)
+        self.assertEqual(doc["merge_commit"], "f74458913d04ed2e8dca695feb3862110f9ccf62")
+        self.assertEqual(doc["review_id"], "PRR_kwDOT4c6r88AAAABhgE5Fw")
+
+        for rel_path, expected_sha in doc["fixture_files"].items():
+            actual_sha = hashlib.sha256((ROOT / rel_path).read_bytes()).hexdigest()
+            self.assertEqual(actual_sha, expected_sha, rel_path)
+
+        records = doc["evidence_records"]
+        self.assertEqual(len(records), 3)
+        expected_ids = {
+            "wellmanifest/validation-attestation/va-readback-01#primary:a7e59ee471caabac",
+            "wellmanifest/validation-attestation/va-readback-01#r61-check-coverage:d39a1fd50d2137e5",
+            "wellmanifest/validation-attestation/va-readback-01#r64-contract-receipt:1235570b27af9994",
+        }
+        self.assertEqual({rec["criterion_id"] for rec in records}, expected_ids)
+        for rec in records:
+            self.assertEqual(rec["criterion_version"], 1)
+            self.assertNotEqual(rec["actor"], rec["verifier_actor"])
+            self.assertIs(rec["authority"], False)
+            self.assertIs(rec["acceptance_granted"], False)
+            self.assertEqual(rec["production_gate"], "HOLD")
 
 
 if __name__ == "__main__":
