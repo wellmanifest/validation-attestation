@@ -6,8 +6,8 @@
   "grants_execution_authority": false,
   "operations": [
     {
-      "id": "validate_return_package",
-      "name": "validate_return_package",
+      "id": "validate_attestation_return_package",
+      "name": "validate_attestation_return_package",
       "uri": "proc://wellmanifest-validation-attestation/validate-return-package/v1",
       "desc": "Validate a return package across manifest SHA-256, Scope visibility/secrets, Report v2 delivery binding, and URG v1alpha2/v1alpha1 closed schemas without granting authority.",
       "effects": ["pure"],

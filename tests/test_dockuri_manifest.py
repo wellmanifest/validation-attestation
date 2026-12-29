@@ -88,7 +88,7 @@ class ValidationAttestationDockuriManifestTests(unittest.TestCase):
 
         by_id = {op["id"]: op for op in ops}
         for op_id in (
-            "validate_return_package",
+            "validate_attestation_return_package",
             "validate_return_zip",
             "verify_soak_window_receipts",
             "verify_soak_window_files",
@@ -99,10 +99,21 @@ class ValidationAttestationDockuriManifestTests(unittest.TestCase):
             self.assertIs(props["execution_allowed"]["const"], False)
             self.assertIs(props["acceptance_granted"]["const"], False)
             self.assertEqual(props["production_gate"]["const"], "HOLD")
-            if op_id.startswith("validate_return"):
+            if op_id.startswith("validate_"):
                 self.assertIn("gap-reg-validate-return-008", by_id[op_id]["tags"])
             else:
                 self.assertIn("soak-verifier", by_id[op_id]["tags"])
+
+        self.assertNotIn("validate_return_package", by_id)
+        att_pkg = by_id["validate_attestation_return_package"]
+        self.assertEqual(
+            att_pkg["uri"],
+            "proc://wellmanifest-validation-attestation/validate-return-package/v1",
+        )
+        self.assertEqual(
+            att_pkg["runtimeRef"],
+            "src/return_package_validator.py:validate_return_package",
+        )
 
     def test_runtime_refs_resolve_and_smoke_invoke(self) -> None:
         manifest = _load_strict(MANIFEST_PATH)
@@ -147,7 +158,7 @@ class ValidationAttestationDockuriManifestTests(unittest.TestCase):
             "production_gate": "HOLD",
         }
         bundle_manifest = {**body, "manifest_digest": _canonical_sha256(body)}
-        fn = resolved["validate_return_package"]
+        fn = resolved["validate_attestation_return_package"]
         assert callable(fn)
         verdict = fn(bundle_manifest, files_bytes={"note.txt": payload})
         self.assertEqual(verdict["status"], "PASS")
