@@ -196,6 +196,9 @@ def _build_verdict(
     return {**body, "verdict_digest": _canonical_sha256(body)}
 
 
+_CRITERION_STATE_KEYS = frozenset({"VERIFIED", "FAILED", "UNKNOWN"})
+
+
 def _evaluate_criteria(
     criteria_snapshot: Mapping[str, Any] | None,
     producer: str,
@@ -220,17 +223,49 @@ def _evaluate_criteria(
         }
 
     findings: list[str] = []
-    total = criteria_snapshot.get("total")
-    verified = criteria_snapshot.get("verified")
-    failed = criteria_snapshot.get("failed")
-    unknown = criteria_snapshot.get("unknown")
-    counts_valid = (
-        _is_pos_int(total)
-        and _is_nonneg_int(verified)
-        and _is_nonneg_int(failed)
-        and _is_nonneg_int(unknown)
-        and (verified + failed + unknown == total)
-    )
+    flat_keys = ("total", "verified", "failed", "unknown")
+    has_flat_keys = any(key in criteria_snapshot for key in flat_keys)
+    states_map: Any = None
+    if not has_flat_keys:
+        if "criterion_states" in criteria_snapshot:
+            states_map = criteria_snapshot.get("criterion_states")
+        elif isinstance(criteria_snapshot.get("summary"), Mapping) and (
+            "criterion_states" in criteria_snapshot["summary"]
+        ):
+            states_map = criteria_snapshot["summary"].get("criterion_states")
+
+    if not has_flat_keys and states_map is not None:
+        if (
+            isinstance(states_map, Mapping)
+            and bool(states_map)
+            and all(
+                isinstance(key, str) and key in _CRITERION_STATE_KEYS and _is_nonneg_int(val)
+                for key, val in states_map.items()
+            )
+        ):
+            verified = states_map.get("VERIFIED", 0)
+            failed = states_map.get("FAILED", 0)
+            unknown = states_map.get("UNKNOWN", 0)
+            total = verified + failed + unknown
+            counts_valid = total > 0
+        else:
+            verified = 0
+            failed = 0
+            unknown = None
+            total = None
+            counts_valid = False
+    else:
+        total = criteria_snapshot.get("total")
+        verified = criteria_snapshot.get("verified")
+        failed = criteria_snapshot.get("failed")
+        unknown = criteria_snapshot.get("unknown")
+        counts_valid = (
+            _is_pos_int(total)
+            and _is_nonneg_int(verified)
+            and _is_nonneg_int(failed)
+            and _is_nonneg_int(unknown)
+            and (verified + failed + unknown == total)
+        )
     if not counts_valid:
         findings.append("invalid_criteria_counts")
 
