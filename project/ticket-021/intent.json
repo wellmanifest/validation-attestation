@@ -23,5 +23,81 @@
   "stacks": [],
   "dependsOn": [],
   "conflictsWith": [],
-  "integrationTicket": null
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "1576d2d4af252a4d3a6f21c0bc0dbb7c559d1bad",
+    "targetBranch": "main",
+    "outcome": "Add pure-stdlib read-only soak-window receipt and criterion-separation verifier (src/soak_window_verifier.py) registered in profiles/dockuri.json without mutating state or granting execution, import, acceptance, or production authority.",
+    "nonGoals": [
+      "Modifying src/check_runs.py, src/attestation_check.py, schemas/*, or .governance/*.",
+      "Touching foreign worktrees (ticket-014, ticket-017).",
+      "Granting execution, auto-import, approval, acceptance, or publication authority."
+    ],
+    "complexity": "M",
+    "estimatedMinutes": 35,
+    "budgets": {
+      "maxImplementationFiles": 4,
+      "maxAffectedComponents": 2,
+      "maxPublicInterfaceChanges": 2,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Implement independent soak-window verifier in src/soak_window_verifier.py keeping raw receipt recomputation and criteria verification strictly separated, expose verify_soak_window_receipts and verify_soak_window_files in profiles/dockuri.json with closed non-authority output schemas, and verify with zero-skip tests in tests/test_soak_window_verifier.py and tests/test_dockuri_manifest.py.",
+      "components": [
+        {
+          "name": "soak-window-verifier",
+          "paths": [
+            "src/soak_window_verifier.py",
+            "tests/test_soak_window_verifier.py"
+          ]
+        },
+        {
+          "name": "dockuri-manifest",
+          "paths": [
+            "profiles/dockuri.json",
+            "tests/test_dockuri_manifest.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "Add verify_soak_window_receipts and verify_soak_window_files in src/soak_window_verifier.py.",
+        "Register 2 new read-only proc://wellmanifest-validation-attestation/*/v1 operations in profiles/dockuri.json (6 total)."
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "ruff check src/soak_window_verifier.py tests/test_soak_window_verifier.py tests/test_dockuri_manifest.py",
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -q"
+        ],
+        "evidence": "59 unit tests pass with zero skips and zero ruff errors."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 src/attestation_check.py self-test",
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m compileall -q src tests"
+        ],
+        "evidence": "ATTEST-PASS and clean compileall."
+      },
+      {
+        "criterion": "AC-03",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 ./project/governance-check.sh"
+        ],
+        "evidence": "GOV-PASS (0 errors, 0 warnings)."
+      }
+    ]
+  }
 }
