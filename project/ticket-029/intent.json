@@ -1,0 +1,78 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-029",
+  "summary": "Support 9th URG assessment markdown schema in return_package_validator",
+  "workstream": "integration",
+  "classification": {
+    "kind": "FEATURE",
+    "priority": "P1",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-029/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/urg_markdown_receipt.py",
+    "tests/test_urg_markdown_receipt.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "0d132e6f2a4c0ccb77954ee7d01d02d0d0a7d7a0",
+    "targetBranch": "main",
+    "outcome": "Register the 9th URG Markdown schema wellmanifest.urg/assessment-markdown/v1alpha1 (from wellmanifest/urg#42 / 4a36168) in src/urg_markdown_receipt.py and update tests/test_urg_markdown_receipt.py to 9/9 parity.",
+    "nonGoals": [
+      "Modifying src/return_package_validator.py, DockURI catalogs, or foreign worktrees."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 15,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Extend src/urg_markdown_receipt.py with assessment-markdown/v1alpha1 (assessment_digest, state in unknown/access_denied/partial/resolved/contradicted, boolean authority/execution_allowed=false, HOLD).",
+      "components": [
+        {
+          "name": "urg-markdown-receipt-validation",
+          "paths": [
+            "src/urg_markdown_receipt.py",
+            "tests/test_urg_markdown_receipt.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "Expose URG_ASSESSMENT_MARKDOWN_SCHEMA and URG_ASSESSMENT_ALLOWED_STATES in src/urg_markdown_receipt.py."
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s tests -p 'test_*.py'",
+          "ruff check src/urg_markdown_receipt.py tests/test_urg_markdown_receipt.py",
+          "PYTHONDONTWRITEBYTECODE=1 python3 -B src/attestation_check.py self-test",
+          "./project/governance-check.sh"
+        ],
+        "evidence": "project/ticket-029/README.md"
+      }
+    ]
+  }
+}
