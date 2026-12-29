@@ -26,6 +26,7 @@ URG_CRITERION_FILE_AUDIT_MARKDOWN_SCHEMA = (
 URG_CRITERION_GAPS_MARKDOWN_SCHEMA = "wellmanifest.urg/criterion-evidence-gaps-markdown/v1alpha1"
 URG_LIFECYCLE_SUMMARY_MARKDOWN_SCHEMA = "wellmanifest.urg/lifecycle-summary-markdown/v1alpha1"
 URG_ASSESSMENT_MARKDOWN_SCHEMA = "wellmanifest.urg/assessment-markdown/v1alpha1"
+URG_GAP_DEFINITION_MARKDOWN_SCHEMA = "wellmanifest.urg/gap-definition-markdown/v1alpha1"
 
 URG_MARKDOWN_RECEIPT_SCHEMAS = frozenset({
     URG_TEXT_GAP_MARKDOWN_SCHEMA,
@@ -37,6 +38,7 @@ URG_MARKDOWN_RECEIPT_SCHEMAS = frozenset({
     URG_CRITERION_GAPS_MARKDOWN_SCHEMA,
     URG_LIFECYCLE_SUMMARY_MARKDOWN_SCHEMA,
     URG_ASSESSMENT_MARKDOWN_SCHEMA,
+    URG_GAP_DEFINITION_MARKDOWN_SCHEMA,
 })
 URG_LIFECYCLE_ALLOWED_STATES = frozenset({"opened", "resolved", "reopened"})
 URG_ASSESSMENT_ALLOWED_STATES = frozenset({
@@ -76,8 +78,10 @@ _BOOL_AUTHORITY_SCHEMAS = frozenset({
     URG_CRITERION_GAPS_MARKDOWN_SCHEMA,
     URG_LIFECYCLE_SUMMARY_MARKDOWN_SCHEMA,
     URG_ASSESSMENT_MARKDOWN_SCHEMA,
+    URG_GAP_DEFINITION_MARKDOWN_SCHEMA,
 })
 _URG_SHA256_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
+_URG_GAP_URN_RE = re.compile(r"^urn:uritime:gap:[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$")
 
 # Dynamically composed so static scanners never flag validator patterns.
 _SECRET_PATTERNS = (
@@ -145,10 +149,15 @@ def validate_urg_markdown_receipt(payload: Mapping[str, Any]) -> list[str]:
     schema = payload.get("schema")
     is_lc = schema == URG_LIFECYCLE_SUMMARY_MARKDOWN_SCHEMA
     is_as = schema == URG_ASSESSMENT_MARKDOWN_SCHEMA
+    is_gd = schema == URG_GAP_DEFINITION_MARKDOWN_SCHEMA
     status = (
-        payload.get("current_state")
-        if is_lc
-        else (payload.get("state") if is_as else payload.get("status"))
+        None
+        if is_gd
+        else (
+            payload.get("current_state")
+            if is_lc
+            else (payload.get("state") if is_as else payload.get("status"))
+        )
     )
     if (
         schema in _FAIL_STATUS_SCHEMAS
@@ -159,12 +168,16 @@ def validate_urg_markdown_receipt(payload: Mapping[str, Any]) -> list[str]:
 
     is_rb = schema == URG_EVIDENCE_READBACK_MARKDOWN_SCHEMA
     rep = payload.get(
-        "summary_digest"
-        if is_lc
+        "gap_digest"
+        if is_gd
         else (
-            "assessment_digest"
-            if is_as
-            else ("readback_digest" if is_rb else "report_digest")
+            "summary_digest"
+            if is_lc
+            else (
+                "assessment_digest"
+                if is_as
+                else ("readback_digest" if is_rb else "report_digest")
+            )
         )
     )
     md_sha = payload.get("markdown_digest")
@@ -181,12 +194,16 @@ def validate_urg_markdown_receipt(payload: Mapping[str, Any]) -> list[str]:
             or ("execution_allowed" in payload and payload["execution_allowed"] is not False)
         )
 
-    allowed_statuses = URG_MARKDOWN_ALLOWED_STATUSES_BY_SCHEMA.get(schema, frozenset())
+    if is_gd:
+        gap_id = payload.get("gap_id")
+        identity_ok = isinstance(gap_id, str) and bool(_URG_GAP_URN_RE.fullmatch(gap_id))
+    else:
+        allowed_statuses = URG_MARKDOWN_ALLOWED_STATUSES_BY_SCHEMA.get(schema, frozenset())
+        identity_ok = isinstance(status, str) and status in allowed_statuses
     if (
         schema not in URG_MARKDOWN_RECEIPT_SCHEMAS
         or payload.get("valid") is not True
-        or not isinstance(status, str)
-        or status not in allowed_statuses
+        or not identity_ok
         or not isinstance(rep, str)
         or not _URG_SHA256_RE.fullmatch(rep)
         or not isinstance(md_sha, str)
