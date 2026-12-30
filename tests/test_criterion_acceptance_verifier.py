@@ -218,12 +218,16 @@ class CriterionAcceptanceVerifierTests(unittest.TestCase):
 
     def test_secret_host_path_and_luhn_pan_scans_reject_but_non_luhn_passes(self) -> None:
         fake_secret = "g" + "hp_" + "A" * 24
+        fake_encrypted_pem = "-----BEGIN ENCRYPTED " + "PRI" + "VATE KEY-----"
+        fake_bare_bearer = "Bea" + "rer " + "synthetic_tok_123456"
         fake_host_path = "/" + "home" + "/alice/secret.json"
         luhn_pan = "4111" + "1111" + "1111" + "1111"
         non_luhn_id = "4111111111111112"
 
         for field_val, expected_code in (
             (fake_secret, "secret_pattern_detected"),
+            (fake_encrypted_pem, "secret_pattern_detected"),
+            (fake_bare_bearer, "secret_pattern_detected"),
             (fake_host_path, "host_path_leak"),
             (luhn_pan, "payment_card_pan_forbidden"),
         ):

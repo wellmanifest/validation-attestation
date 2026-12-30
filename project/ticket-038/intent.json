@@ -1,0 +1,93 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-038",
+  "summary": "Close ENCRYPTED PEM and bare Bearer secret scan gaps in urg and criterion verifiers",
+  "workstream": "integration",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P1",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-038/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "src/urg_markdown_receipt.py",
+    "src/criterion_acceptance_verifier.py",
+    "tests/test_urg_markdown_receipt.py",
+    "tests/test_criterion_acceptance_verifier.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "6b2f259c8ff458038e887273706187c9ea59852b",
+    "targetBranch": "main",
+    "outcome": "Align PEM private key header regex ([A-Z0-9 ]*) and Bearer token regex (standalone word-boundary match) in src/urg_markdown_receipt.py and src/criterion_acceptance_verifier.py with src/attestation_io.py, with regression tests covering ENCRYPTED PRIVATE KEY and bare Bearer tokens.",
+    "nonGoals": [
+      "Modifying src/wellman_gate_verifier.py (reserved by historical worktree ticket-025).",
+      "Relaxing any secret-detection pattern."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 10,
+    "budgets": {
+      "maxImplementationFiles": 4,
+      "maxAffectedComponents": 2,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Align _SECRET_PATTERNS entries in urg_markdown_receipt.py and criterion_acceptance_verifier.py with the canonical patterns already enforced in attestation_io.py.",
+      "components": [
+        {
+          "name": "urg-markdown-hygiene",
+          "paths": [
+            "src/urg_markdown_receipt.py",
+            "tests/test_urg_markdown_receipt.py"
+          ]
+        },
+        {
+          "name": "criterion-verifier-hygiene",
+          "paths": [
+            "src/criterion_acceptance_verifier.py",
+            "tests/test_criterion_acceptance_verifier.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest tests/test_urg_markdown_receipt.py tests/test_criterion_acceptance_verifier.py -v"
+        ],
+        "evidence": "ENCRYPTED PRIVATE KEY headers and bare Bearer tokens are rejected with secret_pattern_detected."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s tests -p 'test_*.py' -q",
+          "PYTHONDONTWRITEBYTECODE=1 python3 -B src/attestation_check.py self-test",
+          "ruff check src/urg_markdown_receipt.py src/criterion_acceptance_verifier.py tests/test_urg_markdown_receipt.py tests/test_criterion_acceptance_verifier.py",
+          "PYTHONDONTWRITEBYTECODE=1 ./project/governance-check.sh"
+        ],
+        "evidence": "All unit tests pass (0 skips), ATTEST-PASS, ruff clean, GOV-PASS, wellman check 0 errors."
+      }
+    ]
+  }
+}
