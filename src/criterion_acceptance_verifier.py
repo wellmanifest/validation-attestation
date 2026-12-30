@@ -43,8 +43,8 @@ _SECRET_PATTERNS = (
     re.compile(r"\bgh" + r"o_[A-Za-z0-9]{20,}\b"),
     re.compile(r"\bgithub_" + r"pat_[A-Za-z0-9_]{20,}\b"),
     re.compile(r"\bAK" + r"IA[0-9A-Z]{16}\b"),
-    re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRI" + r"VATE KEY-----"),
-    re.compile(r"Authorization:\s*Bea" + r"rer\s+\S{12,}", re.IGNORECASE),
+    re.compile(r"-----BEGIN [A-Z0-9 ]*PRI" + r"VATE KEY-----"),
+    re.compile(r"\bBea" + r"rer\s+[A-Za-z0-9._~+/=-]{8,}", re.IGNORECASE),
 )
 _HOST_PATH_RE = re.compile(r"(?:/h" + r"ome|/U" + r"sers)/[A-Za-z0-9._-]+/")
 _PAN_RE = re.compile(r"\b(?:\d[ -]?){13,19}\b")

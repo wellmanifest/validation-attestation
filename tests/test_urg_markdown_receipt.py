@@ -470,12 +470,16 @@ class UrgMarkdownReceiptTests(unittest.TestCase):
 
     def test_hygiene_scan_rejects_secret_host_path_and_luhn_pan_in_unit_and_zip(self) -> None:
         fake_secret = "s" + "k-" + ("A" * 24)
+        fake_encrypted_pem = "-----BEGIN ENCRYPTED " + "PRI" + "VATE KEY-----"
+        fake_bare_bearer = "Bea" + "rer " + "synthetic_tok_123456"
         fake_path = "/h" + "ome/alice/secret.txt"
         fake_pan = "4111" + (" 1111" * 3)
         with tempfile.TemporaryDirectory() as tmp:
             tp = Path(tmp)
             for label, leaked, expected_code in (
                 ("secret", fake_secret, "secret_pattern_detected"),
+                ("encrypted_pem", fake_encrypted_pem, "secret_pattern_detected"),
+                ("bare_bearer", fake_bare_bearer, "secret_pattern_detected"),
                 ("host_path", fake_path, "host_path_leak"),
                 ("pan", fake_pan, "payment_card_pan_forbidden"),
             ):
